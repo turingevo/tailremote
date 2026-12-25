@@ -1,4 +1,5 @@
 #include "tr_panel_internal.h"
+#include "x11/tr_x11.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -412,6 +413,11 @@ void tr_panel_wayland_disconnect(tr_wl_panel_t *p) {
 }
 
 int tr_panel_run(const tr_panel_config_t *cfg) {
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_x11_available()) {
+        return tr_panel_run_x11(cfg);
+    }
+#endif
     tr_wl_panel_t p;
     memset(&p, 0, sizeof(p));
     if (cfg) p.cfg = *cfg;

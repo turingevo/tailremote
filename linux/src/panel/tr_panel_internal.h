@@ -194,6 +194,7 @@ extern const struct xdg_toplevel_listener tr_panel_xdg_toplevel_listener;
 extern const struct zxdg_toplevel_decoration_v1_listener tr_panel_decoration_listener;
 extern const struct wl_surface_listener tr_panel_surface_listener;
 extern const struct wl_registry_listener tr_panel_registry_listener;
+int tr_panel_run_x11(const tr_panel_config_t *cfg);
 bool tr_panel_wayland_connect(tr_wl_panel_t *p);
 bool tr_panel_wayland_create_window(tr_wl_panel_t *p);
 void tr_panel_wayland_destroy_window(tr_wl_panel_t *p);
