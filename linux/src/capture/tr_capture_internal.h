@@ -14,6 +14,7 @@
 
 struct gbm_device;
 struct gbm_bo;
+struct tr_capture_x11;
 
 typedef struct gbm_device *(*pfn_gbm_create_device)(int fd);
 typedef void (*pfn_gbm_device_destroy)(struct gbm_device *gbm);
@@ -174,6 +175,8 @@ struct tr_capture {
     bool                 portal_is_virtual;
     tr_portal_session_t *portal_session;
     tr_capture_pw_t     *pw_cap;
+
+    struct tr_capture_x11 *x11;
 };
 
 bool tr_capture_has_sway_sock(void);
@@ -215,3 +218,8 @@ bool tr_capture_gbm_init(tr_capture_t *cap);
 void tr_capture_gbm_destroy(tr_capture_t *cap);
 int  tr_capture_dmabuf_ensure(tr_capture_t *cap, dmabuf_buf_t *b,
                               uint32_t w, uint32_t h, uint32_t drm_fmt);
+
+#ifdef TAILREMOTE_HAS_X11
+int  tr_capture_x11_start(tr_capture_t *cap);
+void tr_capture_x11_stop(tr_capture_t *cap);
+#endif

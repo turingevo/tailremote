@@ -2,6 +2,8 @@
 
 #include "tr_input.h"
 #include "input/tr_input_hypr.h"
+#include "input/tr_input_x11.h"
+#include "x11/tr_x11.h"
 #include "input/tr_input_portal.h"
 #include "input/tr_input_xkb.h"
 
@@ -104,11 +106,13 @@ struct tr_input {
     tr_xkb_t xkb;
     tr_input_hypr_t hypr;
     tr_input_portal_t portal;
+    tr_input_x11_t *x11;
 };
 
 extern const struct wl_keyboard_listener tr_input_keyboard_listener;
 
 uint32_t tr_input_now_ms(void);
+uint32_t tr_input_dom_code_to_evdev(const char *code);
 bool tr_input_key_bitset_get(const uint64_t bits[4], uint32_t keycode);
 void tr_input_key_bitset_set(uint64_t bits[4], uint32_t keycode, bool down);
 void tr_input_sync_events_locked(struct tr_input *in, bool force_roundtrip, bool poll_hypr);

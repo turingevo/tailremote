@@ -445,6 +445,17 @@ int tr_capture_start(tr_capture_t *cap) {
     atomic_store(&cap->stop_req, false);
     atomic_store(&cap->active, true);
 
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_capture_detect_backend() == TR_CAPTURE_BACKEND_X11) {
+        if (tr_capture_x11_start(cap) != 0) {
+            atomic_store(&cap->active, false);
+            return -1;
+        }
+        cap->started = true;
+        return 0;
+    }
+#endif
+
     if (tr_capture_detect_backend() == TR_CAPTURE_BACKEND_PORTAL) {
         bool want_virtual = tr_portal_virtual_is_id(cap->display_id);
         uint32_t req_w = 0u, req_h = 0u;
@@ -489,6 +500,14 @@ void tr_capture_stop(tr_capture_t *cap) {
     }
     atomic_store(&cap->stop_req, true);
     atomic_store(&cap->active, false);
+#ifdef TAILREMOTE_HAS_X11
+    if (cap->x11) {
+        tr_capture_x11_stop(cap);
+        cap->started = false;
+        tr_capture_release_cursor_hide(cap);
+        return;
+    }
+#endif
     if (cap->use_portal) {
         if (cap->pw_cap) {
             tr_capture_pw_destroy(cap->pw_cap);

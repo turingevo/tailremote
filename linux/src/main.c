@@ -8,6 +8,7 @@
 #include "tr_tailscale.h"
 #include "util/tr_diag.h"
 #include "util/tr_hypr.h"
+#include "x11/tr_x11.h"
 
 #include <arpa/inet.h>
 #include <dlfcn.h>
@@ -287,10 +288,19 @@ static void print_local_diagnostics(void) {
     }
 
     const char *pw_state = probe_pipewire_state();
-    bool has_wl_clip = has_executable_in_path("wl-copy") && has_executable_in_path("wl-paste");
     const char *portal_state = tr_diag_probe_portal();
-    printf("Subsystems: pipewire=%s, portal=%s, wl-clipboard=%s\n",
-           pw_state, portal_state, has_wl_clip ? "ok" : "missing");
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_x11_available()) {
+        bool has_x11_clip = has_executable_in_path("xclip") || has_executable_in_path("xsel");
+        printf("Subsystems: pipewire=%s, portal=%s, x11-clipboard=%s\n",
+               pw_state, portal_state, has_x11_clip ? "ok" : "missing");
+    } else
+#endif
+    {
+        bool has_wl_clip = has_executable_in_path("wl-copy") && has_executable_in_path("wl-paste");
+        printf("Subsystems: pipewire=%s, portal=%s, wl-clipboard=%s\n",
+               pw_state, portal_state, has_wl_clip ? "ok" : "missing");
+    }
     printf("Logs:       journalctl --user -u tailremote-host.service -n 50 --no-pager\n");
 }
 
@@ -317,6 +327,11 @@ static const char *detect_platform_tag(const tr_jv_t *status_root) {
     if (tr_hypr_detect()) {
         return "linux/hyprland";
     }
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_x11_available()) {
+        return "linux/x11";
+    }
+#endif
     return "linux/wayland";
 }
 

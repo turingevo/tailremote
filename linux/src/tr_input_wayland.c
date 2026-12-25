@@ -302,6 +302,14 @@ tr_input_t *tr_input_create_for_display(const char *display_id) {
 
     in->display = wl_display_connect(NULL);
     if (!in->display) {
+#ifdef TAILREMOTE_HAS_X11
+        if (tr_x11_available()) {
+            in->x11 = tr_input_x11_create(display_id);
+            if (in->x11) {
+                return in;
+            }
+        }
+#endif
         pthread_mutex_destroy(&in->lock);
         free(in);
         return NULL;
@@ -354,6 +362,12 @@ tr_input_t *tr_input_create(void) {
 }
 
 void tr_input_set_output(tr_input_t *in, const char *display_id) {
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_set_output(in->x11, display_id);
+        return;
+    }
+#endif
     if (!in) {
         return;
     }
@@ -373,6 +387,11 @@ void tr_input_set_output(tr_input_t *in, const char *display_id) {
 }
 
 void tr_input_set_portal_session(tr_input_t *in, struct tr_portal_session *portal) {
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        return;
+    }
+#endif
     if (!in) {
         return;
     }
@@ -387,6 +406,15 @@ void tr_input_set_portal_session(tr_input_t *in, struct tr_portal_session *porta
 }
 
 void tr_input_destroy(tr_input_t *in) {
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_destroy(in->x11);
+        in->x11 = NULL;
+        pthread_mutex_destroy(&in->lock);
+        free(in);
+        return;
+    }
+#endif
     if (!in) {
         return;
     }
@@ -457,6 +485,12 @@ void tr_input_destroy(tr_input_t *in) {
 }
 
 void tr_input_mouse_move(tr_input_t *in, double norm_x, double norm_y) {
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_mouse_move(in->x11, norm_x, norm_y);
+        return;
+    }
+#endif
     if (!in) {
         return;
     }
@@ -484,6 +518,12 @@ void tr_input_mouse_move(tr_input_t *in, double norm_x, double norm_y) {
 }
 
 void tr_input_mouse_button(tr_input_t *in, uint32_t button_index, bool down) {
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_mouse_button(in->x11, button_index, down);
+        return;
+    }
+#endif
     if (!in || button_index > 4u) {
         return;
     }
@@ -516,6 +556,12 @@ void tr_input_mouse_button(tr_input_t *in, uint32_t button_index, bool down) {
 }
 
 void tr_input_mouse_wheel(tr_input_t *in, double dx, double dy) {
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_mouse_wheel(in->x11, dx, dy);
+        return;
+    }
+#endif
     if (!in) {
         return;
     }
@@ -559,6 +605,12 @@ void tr_input_magnify(tr_input_t *in, tr_magnify_phase_t phase,
     if (!in) {
         return;
     }
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_magnify(in->x11, phase, has_pos, norm_x, norm_y, amount);
+        return;
+    }
+#endif
 
     pthread_mutex_lock(&in->lock);
     tr_input_sync_events_locked(in, false, false);
@@ -612,6 +664,12 @@ void tr_input_magnify(tr_input_t *in, tr_magnify_phase_t phase,
 }
 
 void tr_input_release_all(tr_input_t *in) {
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_release_all(in->x11);
+        return;
+    }
+#endif
     if (!in) {
         return;
     }
@@ -664,6 +722,12 @@ void tr_input_release_all(tr_input_t *in) {
 }
 
 void tr_input_set_idle_inhibit(tr_input_t *in, bool active) {
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_set_idle_inhibit(in->x11, active);
+        return;
+    }
+#endif
     if (!in) {
         return;
     }

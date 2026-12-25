@@ -20,7 +20,7 @@ void tr_input_key_bitset_set(uint64_t bits[4], uint32_t keycode, bool down) {
     }
 }
 
-static uint32_t dom_code_to_evdev(const char *code) {
+uint32_t tr_input_dom_code_to_evdev(const char *code) {
     if (!code || !code[0]) {
         return 0;
     }
@@ -368,8 +368,14 @@ void tr_input_key(tr_input_t *in, const char *dom_code, bool down, uint8_t mods)
     if (!in || !dom_code) {
         return;
     }
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_key(in->x11, dom_code, down, mods);
+        return;
+    }
+#endif
 
-    const uint32_t keycode = dom_code_to_evdev(dom_code);
+    const uint32_t keycode = tr_input_dom_code_to_evdev(dom_code);
     if (keycode == 0) {
         return;
     }
@@ -443,6 +449,12 @@ void tr_input_text(tr_input_t *in, const char *utf8_text) {
     if (!in || !utf8_text || !utf8_text[0]) {
         return;
     }
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_input_x11_text(in->x11, utf8_text);
+        return;
+    }
+#endif
 
     pthread_mutex_lock(&in->lock);
     tr_input_sync_events_locked(in, false, true);

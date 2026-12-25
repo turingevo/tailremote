@@ -1,5 +1,7 @@
 #include "tr_input.h"
 #include "tr_proc.h"
+#include "tr_clipboard_x11.h"
+#include "x11/tr_x11.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -125,6 +127,12 @@ int tr_clipboard_read(char *mime_out, size_t mime_cap, uint8_t **data_out, size_
     *data_out = NULL;
     *len_out = 0;
 
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_x11_available()) {
+        return tr_clipboard_x11_read(mime_out, mime_cap, data_out, len_out);
+    }
+#endif
+
     /* Probe advertised MIME types first */
     const char *list_argv[] = { "wl-paste", "--list-types", NULL };
     uint8_t *types_buf = NULL;
@@ -200,6 +208,12 @@ int tr_clipboard_write(const char *mime, const uint8_t *data, size_t len) {
     if (len > TR_CLIP_MAX_BYTES) {
         return -1;
     }
+
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_x11_available()) {
+        return tr_clipboard_x11_write(mime, data, len);
+    }
+#endif
 
     char mime_buf[128];
     if (mime && mime[0] != '\0') {

@@ -33,6 +33,11 @@ find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)
 pkg_check_modules(SYSTEMD QUIET IMPORTED_TARGET libsystemd)
 pkg_check_modules(LIBEI QUIET IMPORTED_TARGET libei-1.0>=1.1)
+pkg_check_modules(X11 QUIET IMPORTED_TARGET x11)
+pkg_check_modules(XRANDR QUIET IMPORTED_TARGET xrandr)
+pkg_check_modules(XTST QUIET IMPORTED_TARGET xtst)
+pkg_check_modules(XFIXES QUIET IMPORTED_TARGET xfixes)
+pkg_check_modules(XEXT QUIET IMPORTED_TARGET xext)
 
 set(TR_WL_GENERATED_HDRS "")
 set(TR_WL_GENERATED_SRCS "")
@@ -171,6 +176,10 @@ set(TR_LINUX_SOURCES
   src/input/tr_input_xkb.c
   src/input/tr_input_hypr.c
   src/tr_clipboard_wayland.c
+  src/tr_clipboard_x11.c
+  src/x11/tr_x11.c
+  src/capture/tr_capture_x11.c
+  src/input/tr_input_x11.c
   src/tr_wayland_dnd.c
   src/tr_wayland_dnd_protocol.c
   src/tr_drop_target_hypr.c
@@ -243,6 +252,17 @@ endif()
 if(SYSTEMD_FOUND)
   target_compile_definitions(tailremote PRIVATE TAILREMOTE_HAS_SDBUS=1)
   target_link_libraries(tailremote PRIVATE PkgConfig::SYSTEMD)
+endif()
+if(X11_FOUND AND XRANDR_FOUND AND XTST_FOUND AND XFIXES_FOUND AND XEXT_FOUND)
+  target_compile_definitions(tailremote PRIVATE TAILREMOTE_HAS_X11=1)
+  target_link_libraries(tailremote PRIVATE
+    PkgConfig::X11
+    PkgConfig::XRANDR
+    PkgConfig::XTST
+    PkgConfig::XFIXES
+    PkgConfig::XEXT
+  )
+  message(STATUS "TailRemote X11 backend enabled")
 endif()
 if(TR_HAS_FRACTIONAL_SCALE)
   target_compile_definitions(tailremote PRIVATE TAILREMOTE_HAS_FRACTIONAL_SCALE=1)
