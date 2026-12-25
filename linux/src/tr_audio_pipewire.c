@@ -2,6 +2,7 @@
 #include "TailOpus.h"
 #include "tailrtc.h"
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -13,6 +14,11 @@
 #include <pthread.h>
 #include <pipewire/pipewire.h>
 #include <spa/param/audio/format-utils.h>
+#endif
+#ifdef TAILREMOTE_HAS_PULSE
+#include <pthread.h>
+#include <pulse/error.h>
+#include <pulse/simple.h>
 #endif
 
 enum {
@@ -37,15 +43,13 @@ struct tr_audio {
     struct pw_thread_loop *loop;
     struct pw_stream *stream;
 #endif
+#ifdef TAILREMOTE_HAS_PULSE
+    pa_simple *pa;
+    pthread_t pa_thread;
+    bool pa_thread_started;
+    atomic_bool pa_stop;
+#endif
 };
-
-#ifdef TAILREMOTE_HAS_PIPEWIRE
-
-static pthread_once_t g_pw_init_once = PTHREAD_ONCE_INIT;
-
-static void init_pipewire_once(void) {
-    pw_init(NULL, NULL);
-}
 
 static int64_t monotonic_us(void) {
     struct timespec ts;
@@ -53,6 +57,92 @@ static int64_t monotonic_us(void) {
         return 0;
     }
     return (int64_t)ts.tv_sec * 1000000LL + (int64_t)(ts.tv_nsec / 1000LL);
+}
+
+static void audio_push_frames(struct tr_audio *audio, const float *src, size_t frames) {
+    while (frames > 0) {
+        const size_t need = (size_t)TR_AUDIO_FRAME_SIZE - audio->accum_frames;
+        const size_t take = (frames < need) ? frames : need;
+        memcpy(audio->pcm_accum + audio->accum_frames * TR_AUDIO_CHANNELS,
+               src,
+               take * TR_AUDIO_CHANNELS * sizeof(float));
+        audio->accum_frames += take;
+        src += take * TR_AUDIO_CHANNELS;
+        frames -= take;
+
+        if (audio->accum_frames == TR_AUDIO_FRAME_SIZE) {
+            if (audio->opus && audio->on_opus_pkt) {
+                uint8_t pkt[TR_AUDIO_MAX_PACKET];
+                int pkt_len = tailopus_encode_float(audio->opus,
+                                                    audio->pcm_accum,
+                                                    TR_AUDIO_FRAME_SIZE,
+                                                    pkt,
+                                                    (int)sizeof(pkt));
+                if (pkt_len > 0) {
+                    if (audio->next_pts_us == 0) {
+                        audio->next_pts_us = monotonic_us();
+                    }
+                    audio->on_opus_pkt(pkt, (size_t)pkt_len, audio->next_pts_us, audio->userdata);
+                    audio->next_pts_us += 20000; /* 20 ms */
+                }
+            }
+            audio->accum_frames = 0;
+        }
+    }
+}
+
+#ifdef TAILREMOTE_HAS_PULSE
+static void *pulse_capture_thread_main(void *arg) {
+    struct tr_audio *audio = (struct tr_audio *)arg;
+    float buf[TR_AUDIO_FRAME_SIZE * TR_AUDIO_CHANNELS];
+    while (!atomic_load(&audio->pa_stop)) {
+        int err = 0;
+        if (pa_simple_read(audio->pa, buf, sizeof(buf), &err) < 0) {
+            struct timespec nap = { .tv_sec = 0, .tv_nsec = 20 * 1000 * 1000 };
+            nanosleep(&nap, NULL);
+            continue;
+        }
+        if (atomic_load(&audio->pa_stop)) {
+            break;
+        }
+        audio_push_frames(audio, buf, TR_AUDIO_FRAME_SIZE);
+    }
+    return NULL;
+}
+
+static bool audio_start_pulse(struct tr_audio *audio) {
+    pa_sample_spec ss = {
+        .format = PA_SAMPLE_FLOAT32LE,
+        .rate = TR_AUDIO_SAMPLE_RATE,
+        .channels = TR_AUDIO_CHANNELS,
+    };
+    int err = 0;
+    audio->pa = pa_simple_new(NULL, "tailremote-loopback", PA_STREAM_RECORD,
+                              "@DEFAULT_MONITOR@", "desktop audio",
+                              &ss, NULL, NULL, &err);
+    if (!audio->pa) {
+        return false;
+    }
+    audio->accum_frames = 0;
+    audio->next_pts_us = 0;
+    atomic_store(&audio->pa_stop, false);
+    if (pthread_create(&audio->pa_thread, NULL, pulse_capture_thread_main, audio) != 0) {
+        pa_simple_free(audio->pa);
+        audio->pa = NULL;
+        return false;
+    }
+    audio->pa_thread_started = true;
+    audio->running = true;
+    return true;
+}
+#endif
+
+#ifdef TAILREMOTE_HAS_PIPEWIRE
+
+static pthread_once_t g_pw_init_once = PTHREAD_ONCE_INIT;
+
+static void init_pipewire_once(void) {
+    pw_init(NULL, NULL);
 }
 
 static void on_stream_state_changed(void *userdata,
@@ -91,38 +181,7 @@ static void on_stream_process(void *userdata) {
     }
 
     const float *src = (const float *)((const uint8_t *)buf->datas[0].data + offset);
-    size_t frames_left = size / stride;
-
-    while (frames_left > 0) {
-        const size_t need = (size_t)TR_AUDIO_FRAME_SIZE - audio->accum_frames;
-        const size_t take = (frames_left < need) ? frames_left : need;
-
-        memcpy(audio->pcm_accum + audio->accum_frames * TR_AUDIO_CHANNELS,
-               src,
-               take * stride);
-        audio->accum_frames += take;
-        src += take * TR_AUDIO_CHANNELS;
-        frames_left -= take;
-
-        if (audio->accum_frames == TR_AUDIO_FRAME_SIZE) {
-            if (audio->opus && audio->on_opus_pkt) {
-                uint8_t pkt[TR_AUDIO_MAX_PACKET];
-                int pkt_len = tailopus_encode_float(audio->opus,
-                                                    audio->pcm_accum,
-                                                    TR_AUDIO_FRAME_SIZE,
-                                                    pkt,
-                                                    (int)sizeof(pkt));
-                if (pkt_len > 0) {
-                    if (audio->next_pts_us == 0) {
-                        audio->next_pts_us = monotonic_us();
-                    }
-                    audio->on_opus_pkt(pkt, (size_t)pkt_len, audio->next_pts_us, audio->userdata);
-                    audio->next_pts_us += 20000; /* 20 ms */
-                }
-            }
-            audio->accum_frames = 0;
-        }
-    }
+    audio_push_frames(audio, src, size / stride);
 
     pw_stream_queue_buffer(audio->stream, b);
 }
@@ -159,6 +218,12 @@ int tr_audio_start(tr_audio_t *audio) {
     if (audio->running) {
         return 0;
     }
+
+#ifdef TAILREMOTE_HAS_PULSE
+    if (audio_start_pulse(audio)) {
+        return 0;
+    }
+#endif
 
 #ifdef TAILREMOTE_HAS_PIPEWIRE
     pthread_once(&g_pw_init_once, init_pipewire_once);
@@ -253,6 +318,18 @@ void tr_audio_stop(tr_audio_t *audio) {
     if (!audio || !audio->running) {
         return;
     }
+
+#ifdef TAILREMOTE_HAS_PULSE
+    if (audio->pa_thread_started) {
+        atomic_store(&audio->pa_stop, true);
+        pthread_join(audio->pa_thread, NULL);
+        audio->pa_thread_started = false;
+    }
+    if (audio->pa) {
+        pa_simple_free(audio->pa);
+        audio->pa = NULL;
+    }
+#endif
 
 #ifdef TAILREMOTE_HAS_PIPEWIRE
     if (audio->loop) {
