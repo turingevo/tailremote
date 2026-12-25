@@ -561,6 +561,10 @@ tr_host_t *tr_host_create(const tr_host_config_t *cfg) {
         if (ds.token[0]) {
             snprintf(host->direct_token, sizeof(host->direct_token), "%s", ds.token);
         }
+        host->direct_ipv6 = ds.ipv6;
+    }
+    if (cfg->ipv6) {
+        host->direct_ipv6 = true;
     }
     if (cfg->direct_token && cfg->direct_token[0]) {
         snprintf(host->direct_token, sizeof(host->direct_token), "%s", cfg->direct_token);

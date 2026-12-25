@@ -61,6 +61,9 @@ bool tr_tailscale_peer_network_path(const tr_ts_status_t *st, const char *peer_i
 /* Collect local IPv4 addresses (non-loopback) for Direct Network fallback. Returns count written. */
 size_t tr_tailscale_local_ipv4s(char out[][64], size_t max_out);
 
+/* Collect local global-unicast IPv6 addresses (non-loopback/link-local/ULA). */
+size_t tr_tailscale_local_ipv6s(char out[][64], size_t max_out);
+
 /* Sanitize a hostname into a Tailscale DNS label (RFC 1035). Returns length written. */
 size_t tr_tailscale_sanitize_hostname(const char *hostname, char *out, size_t out_cap);
 

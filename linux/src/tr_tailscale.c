@@ -396,6 +396,38 @@ size_t tr_tailscale_local_ipv4s(char out[][64], size_t max_out) {
     return count;
 }
 
+size_t tr_tailscale_local_ipv6s(char out[][64], size_t max_out) {
+    if (!out || max_out == 0) return 0;
+    struct ifaddrs *ifaddr = NULL;
+    if (getifaddrs(&ifaddr) != 0 || !ifaddr) return 0;
+
+    size_t count = 0;
+    for (struct ifaddrs *ifa = ifaddr; ifa && count < max_out; ifa = ifa->ifa_next) {
+        if (!ifa->ifa_addr || ifa->ifa_addr->sa_family != AF_INET6) continue;
+        if ((ifa->ifa_flags & IFF_UP) == 0 || (ifa->ifa_flags & IFF_LOOPBACK) != 0) continue;
+        struct sockaddr_in6 *sin6 = (struct sockaddr_in6 *)ifa->ifa_addr;
+        const struct in6_addr *a = &sin6->sin6_addr;
+        if (IN6_IS_ADDR_LOOPBACK(a) || IN6_IS_ADDR_LINKLOCAL(a) ||
+            IN6_IS_ADDR_MULTICAST(a) || IN6_IS_ADDR_UNSPECIFIED(a) ||
+            IN6_IS_ADDR_V4MAPPED(a)) {
+            continue;
+        }
+        /* Only global unicast (2000::/3); skip unique-local fc00::/7. */
+        if ((a->s6_addr[0] & 0xe0u) != 0x20u) continue;
+        char ip[64];
+        if (!inet_ntop(AF_INET6, a, ip, sizeof(ip))) continue;
+        bool dup = false;
+        for (size_t j = 0; j < count; ++j) {
+            if (strcmp(out[j], ip) == 0) { dup = true; break; }
+        }
+        if (!dup) {
+            snprintf(out[count++], 64, "%s", ip);
+        }
+    }
+    freeifaddrs(ifaddr);
+    return count;
+}
+
 static bool ts_is_alnum(unsigned char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
 }

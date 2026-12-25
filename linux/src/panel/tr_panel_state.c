@@ -62,15 +62,19 @@ void tr_panel_update_direct_url_and_qr(tr_panel_state_t *st) {
         st->direct_addr_index = 0;
     }
     const char *addr = st->direct_addrs[st->direct_addr_index];
+    bool addr_v6 = (addr && strchr(addr, ':') != NULL);
     char qr_target[300];
     if (is_short_direct_token(st->direct_token)) {
-        snprintf(st->direct_url, sizeof(st->direct_url), "http://%s:%u/t/%s",
-                 addr, (unsigned)st->direct_port, st->direct_token);
-        snprintf(qr_target, sizeof(qr_target), "HTTP://%s:%u/T/%s",
-                 addr, (unsigned)st->direct_port, st->direct_token);
+        snprintf(st->direct_url, sizeof(st->direct_url), "http://%s%s%s:%u/t/%s",
+                 addr_v6 ? "[" : "", addr, addr_v6 ? "]" : "",
+                 (unsigned)st->direct_port, st->direct_token);
+        snprintf(qr_target, sizeof(qr_target), "HTTP://%s%s%s:%u/T/%s",
+                 addr_v6 ? "[" : "", addr, addr_v6 ? "]" : "",
+                 (unsigned)st->direct_port, st->direct_token);
     } else {
-        snprintf(st->direct_url, sizeof(st->direct_url), "http://%s:%u/?token=%s",
-                 addr, (unsigned)st->direct_port, st->direct_token);
+        snprintf(st->direct_url, sizeof(st->direct_url), "http://%s%s%s:%u/?token=%s",
+                 addr_v6 ? "[" : "", addr, addr_v6 ? "]" : "",
+                 (unsigned)st->direct_port, st->direct_token);
         snprintf(qr_target, sizeof(qr_target), "%s", st->direct_url);
     }
 
@@ -410,6 +414,7 @@ static bool fetch_local_status_port(uint16_t port, tr_panel_state_t *st) {
     const tr_jv_t *dn = tr_jv_get(root, "direct");
     if (tr_jv_is_obj(dn)) {
         st->direct_enabled = tr_jv_bool(tr_jv_get(dn, "enabled"), false);
+        st->direct_ipv6 = tr_jv_bool(tr_jv_get(dn, "ipv6"), false);
         int64_t dp = tr_jv_i64(tr_jv_get(dn, "port"), 7444);
         if (dp > 0 && dp <= 65535) st->direct_port = (uint16_t)dp;
         const char *dtok = tr_jv_str(tr_jv_get(dn, "token"), NULL);
@@ -483,6 +488,7 @@ bool tr_panel_post_local_direct(uint16_t port, const char *json_body, tr_panel_s
     if (dp > 0 && dp <= 65535) st->direct_port = (uint16_t)dp;
     const char *dtok = tr_jv_str(tr_jv_get(root, "token"), NULL);
     if (dtok) snprintf(st->direct_token, sizeof(st->direct_token), "%s", dtok);
+    if (tr_jv_get(root, "ipv6")) st->direct_ipv6 = tr_jv_bool(tr_jv_get(root, "ipv6"), false);
     st->direct_error[0] = '\0';
     tr_json_free(root);
     return true;
@@ -561,8 +567,15 @@ void tr_panel_refresh_live_state(tr_panel_state_t *st, uint16_t host_port, bool 
         st->display_count = (n > 0) ? n : 0;
     }
 
-    /* Collect local non-loopback IPv4 interfaces for Direct Network (LAN / VPN) */
+    /* Collect local non-loopback IPv4 (and optional public IPv6) interfaces */
     st->direct_addr_count = tr_tailscale_local_ipv4s(st->direct_addrs, 8);
+    if (st->direct_ipv6 && st->direct_addr_count < 8) {
+        char v6[8][64];
+        size_t n6 = tr_tailscale_local_ipv6s(v6, 8);
+        for (size_t i = 0; i < n6 && st->direct_addr_count < 8; ++i) {
+            snprintf(st->direct_addrs[st->direct_addr_count++], 64, "%s", v6[i]);
+        }
+    }
     if (st->direct_addr_index >= st->direct_addr_count) {
         st->direct_addr_index = 0;
     }
@@ -605,6 +618,7 @@ void tr_panel_merge_live_state(tr_panel_state_t *dst, const tr_panel_state_t *sr
         dst->host_port = src->host_port;
         dst->active_sessions = src->active_sessions;
         dst->direct_enabled = src->direct_enabled;
+        dst->direct_ipv6 = src->direct_ipv6;
         dst->direct_port = src->direct_port;
         snprintf(dst->direct_token, sizeof(dst->direct_token), "%s", src->direct_token);
         snprintf(dst->direct_error, sizeof(dst->direct_error), "%s", src->direct_error);

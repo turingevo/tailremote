@@ -106,6 +106,7 @@ struct tr_host {
     tr_mdns_t *direct_mdns;
     uint16_t direct_port;
     bool direct_want_enabled;
+    bool direct_ipv6;
     char direct_error[192];
     tr_transfer_t *transfer;
     tr_input_t *input;

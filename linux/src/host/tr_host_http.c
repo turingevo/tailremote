@@ -159,7 +159,7 @@ static void host_on_direct_request(tailhttp_conn_t *conn, const tailhttp_req_t *
 tailhttp_server_t *tr_host_start_direct_listener(tr_host_t *host, uint16_t port) {
     tailhttp_config_t dcfg;
     memset(&dcfg, 0, sizeof(dcfg));
-    dcfg.bind_addr = "0.0.0.0";
+    dcfg.bind_addr = "::";
     dcfg.port = port;
     dcfg.on_request = host_on_direct_request;
     dcfg.is_streaming = host_is_streaming;
@@ -176,6 +176,9 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
     tr_jv_t *body = tr_json_parse(req->body ? req->body : "", req->body_len);
     const tr_jv_t *en_val = tr_jv_get(body, "enabled");
     const tr_jv_t *port_val = tr_jv_get(body, "port");
+    const tr_jv_t *ipv6_val = tr_jv_get(body, "ipv6");
+    bool has_ipv6 = (ipv6_val != NULL);
+    bool want_ipv6 = has_ipv6 ? tr_jv_bool(ipv6_val, false) : false;
     bool want_rotate = tr_jv_bool(tr_jv_get(body, "rotate"), false) ||
                        tr_jv_bool(tr_jv_get(body, "rotateToken"), false);
     bool has_enabled = (en_val != NULL);
@@ -201,7 +204,9 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
     uint16_t prev_port = host->direct_port ? host->direct_port : TR_DIRECT_DEFAULT_PORT;
     char cand_tok[65];
     snprintf(cand_tok, sizeof(cand_tok), "%s", host->direct_token);
+    bool prev_ipv6 = host->direct_ipv6;
     pthread_mutex_unlock(&host->mu);
+    bool next_ipv6 = has_ipv6 ? want_ipv6 : prev_ipv6;
 
     if (want_rotate) {
         if (tr_host_generate_direct_token(cand_tok, sizeof(cand_tok)) != 0) {
@@ -239,6 +244,7 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
         ds.enabled = next_enabled;
         ds.port = target_port;
         snprintf(ds.token, sizeof(ds.token), "%s", cand_tok);
+        ds.ipv6 = next_ipv6;
         if (!tr_settings_save_direct(&ds)) {
             if (new_srv) {
                 tailhttp_stop(new_srv);
@@ -257,6 +263,7 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
 
     pthread_mutex_lock(&host->mu);
     snprintf(host->direct_token, sizeof(host->direct_token), "%s", cand_tok);
+    host->direct_ipv6 = next_ipv6;
     if (!direct_mode) {
         if (new_srv) {
             to_stop = host->direct_http;
@@ -312,6 +319,7 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
     tr_jb_kv_bool(&jb, "enabled", enabled);
     tr_jb_kv_uint(&jb, "port", port);
     tr_jb_kv_str(&jb, "token", cand_tok);
+    tr_jb_kv_bool(&jb, "ipv6", next_ipv6);
     tr_jb_obj_end(&jb);
     size_t jlen = 0;
     char *json = tr_jb_take(&jb, &jlen);
@@ -620,7 +628,7 @@ static void host_on_direct_request(tailhttp_conn_t *conn, const tailhttp_req_t *
 int tr_host_start_http(tr_host_t *host) {
     tailhttp_config_t hcfg;
     memset(&hcfg, 0, sizeof(hcfg));
-    hcfg.bind_addr = host->cfg.direct_mode ? "0.0.0.0" : "127.0.0.1";
+    hcfg.bind_addr = host->cfg.direct_mode ? "::" : "127.0.0.1";
     hcfg.port = host->cfg.port;
     hcfg.on_request = host_on_request;
     hcfg.is_streaming = host_is_streaming;

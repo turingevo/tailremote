@@ -275,8 +275,8 @@ void tr_host_handle_offer(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp
     }
 
     /* Collect host IPs for ICE answer */
-    char ip_storage[8][64];
-    const char *host_ips[8];
+    char ip_storage[16][64];
+    const char *host_ips[16];
     size_t ip_count = 0;
     char ts_ipv4[64] = {0};
     if (!is_direct_req) {
@@ -293,6 +293,17 @@ void tr_host_handle_offer(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp
         for (size_t i = 0; i < n; ++i) {
             host_ips[ip_count] = ip_storage[i];
             ip_count++;
+        }
+        pthread_mutex_lock(&host->mu);
+        bool want_ipv6 = is_direct_req && host->direct_ipv6;
+        pthread_mutex_unlock(&host->mu);
+        if (want_ipv6) {
+            size_t n6 = tr_tailscale_local_ipv6s(&ip_storage[ip_count],
+                                                 (size_t)(16 - ip_count));
+            for (size_t i = 0; i < n6; ++i) {
+                host_ips[ip_count] = ip_storage[ip_count];
+                ip_count++;
+            }
         }
         if (ip_count == 0) {
             snprintf(ip_storage[0], 64, "127.0.0.1");

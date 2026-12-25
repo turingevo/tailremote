@@ -299,6 +299,11 @@ void tr_panel_compute_layout(int w, int h, const tr_panel_state_t *st, tr_layout
         l->share_card.y + 16.0,
         54.0, 20.0
     };
+    l->direct_ipv6_toggle = (tr_rect_t){
+        l->direct_toggle.x - 68.0,
+        l->share_card.y + 14.0,
+        62.0, 24.0
+    };
     l->direct_qr = (tr_rect_t){
         l->share_card.x + l->share_card.w - pad - qr_sz,
         l->share_card.y + 67.0 + pad,
@@ -462,6 +467,10 @@ tr_hit_t tr_panel_hit_test(const tr_layout_t *l, const tr_panel_state_t *st,
             return h;
         }
     } else {
+        if (st->direct_enabled && rect_contains(l->direct_ipv6_toggle, x, y)) {
+            h.kind = TR_HIT_DIRECT_IPV6;
+            return h;
+        }
         if (rect_contains(l->direct_toggle, x, y)) {
             h.kind = TR_HIT_DIRECT_TOGGLE;
             return h;

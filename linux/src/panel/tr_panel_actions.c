@@ -339,6 +339,25 @@ static void action_cycle_direct_addr(tr_wl_panel_t *p) {
     p->dirty = true;
 }
 
+static void action_toggle_direct_ipv6(tr_wl_panel_t *p) {
+    if (!p->state.host_running || p->state.host_port == 0) {
+        tr_panel_show_toast(p, "TailRemote host is not running", 2000);
+        return;
+    }
+    bool next = !p->state.direct_ipv6;
+    char payload[48];
+    snprintf(payload, sizeof(payload), "{\"ipv6\":%s}", next ? "true" : "false");
+    char err[128] = {0};
+    if (!tr_panel_post_local_direct(p->state.host_port, payload, &p->state, err, sizeof(err))) {
+        tr_panel_show_toast(p, err[0] ? err : "Failed to update IPv6 setting", 2400);
+        return;
+    }
+    p->state.direct_ipv6 = next;
+    tr_panel_invalidate_refresh(p);
+    tr_panel_update_direct_url_and_qr(&p->state);
+    tr_panel_show_toast(p, next ? "IPv6 enabled" : "IPv6 disabled", 1600);
+}
+
 static void action_rotate_direct_token(tr_wl_panel_t *p) {
     if (!p->state.host_running || p->state.host_port == 0) {
         tr_panel_show_toast(p, "TailRemote host is not running", 2000);
@@ -595,6 +614,9 @@ void tr_panel_handle_click(tr_wl_panel_t *p, tr_hit_t hit) {
         break;
     case TR_HIT_DIRECT_TOGGLE:
         action_toggle_direct(p);
+        break;
+    case TR_HIT_DIRECT_IPV6:
+        action_toggle_direct_ipv6(p);
         break;
     case TR_HIT_DIRECT_PORT:
         action_start_port_edit(p);

@@ -20,6 +20,7 @@ typedef struct {
     bool has_enabled;
     uint16_t port;
     char token[65];
+    bool ipv6;
 } tr_direct_settings_t;
 
 bool tr_settings_config_dir(char *out, size_t cap);

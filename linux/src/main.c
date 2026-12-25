@@ -83,6 +83,7 @@ static void print_help(void) {
         "  --headless                  Create a headless Hyprland output if no display exists\n"
         "  --direct                    Direct Network mode (0.0.0.0 + session token auth)\n"
         "  --token <TOKEN>             Custom token for --direct mode\n"
+        "  --ipv6                      Advertise public IPv6 candidates for Direct Network\n"
         "  --no-serve                  Do not run 'tailscale serve --bg'\n"
         "  --allow-local               Allow WebRTC offers from 127.0.0.1 (testing)\n",
         TAILREMOTE_VERSION);
@@ -544,6 +545,8 @@ static int cmd_up(int argc, char **argv) {
             cfg.direct_mode = true;
         } else if (strcmp(argv[i], "--token") == 0 && i + 1 < argc) {
             cfg.direct_token = argv[++i];
+        } else if (strcmp(argv[i], "--ipv6") == 0) {
+            cfg.ipv6 = true;
         } else if (strcmp(argv[i], "--no-serve") == 0) {
             cfg.no_serve = true;
         } else if (strcmp(argv[i], "--allow-local") == 0) {

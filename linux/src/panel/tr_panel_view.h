@@ -219,6 +219,7 @@ typedef enum {
     TR_HIT_AI_FIX,
     TR_HIT_QR_BADGE,
     TR_HIT_DIRECT_TOGGLE,
+    TR_HIT_DIRECT_IPV6,
     TR_HIT_DIRECT_PORT,
     TR_HIT_DIRECT_ADDR,
     TR_HIT_DIRECT_COPY,
@@ -261,6 +262,7 @@ typedef struct {
     tr_rect_t copy_btn;
     /* Direct Network (LAN / VPN) tab controls */
     tr_rect_t direct_toggle;
+    tr_rect_t direct_ipv6_toggle;
     tr_rect_t direct_port_pill;
     tr_rect_t direct_addr;
     tr_rect_t direct_copy;

@@ -243,6 +243,15 @@ void tr_panel_render(const tr_gfx_t *g, cairo_t *cr, double scale_x, double scal
                                     hovered.kind == TR_HIT_DIRECT_TOGGLE, pal);
 
         if (st->direct_enabled) {
+            {
+                tr_rect_t cb = (tr_rect_t){ l->direct_ipv6_toggle.x,
+                                            l->direct_ipv6_toggle.y + 4.5, 15.0, 15.0 };
+                bool v6hot = hovered.kind == TR_HIT_DIRECT_IPV6;
+                tr_panel_draw_checkbox(g, cr, cb, st->direct_ipv6, v6hot, pal);
+                tr_panel_draw_text_box(g, cr, "IPv6", cb.x + 19.0, l->direct_ipv6_toggle.y,
+                                       42.0, 24.0, &f_hint,
+                                       v6hot ? pal->fg : pal->fg_secondary);
+            }
             /* Crisp 1px hairline divider */
             tr_panel_draw_hline(g, cr, l->share_card.x + (double)TR_CARD_PAD,
                                 l->share_card.x + l->share_card.w - (double)TR_CARD_PAD,

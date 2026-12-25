@@ -277,6 +277,7 @@ static void parse_direct_from_doc(const tr_jv_t *root, tr_direct_settings_t *out
     if (tok && tok[0]) {
         snprintf(out->token, sizeof(out->token), "%s", tok);
     }
+    out->ipv6 = tr_jv_bool(tr_jv_get(dn, "ipv6"), false);
 }
 
 static bool parse_share_tab_from_doc(const tr_jv_t *root) {
@@ -297,6 +298,7 @@ static bool write_settings_state_locked(const char *path,
         tr_jb_kv_bool(&jb, "enabled", dn->enabled);
         tr_jb_kv_uint(&jb, "port", dn->port ? dn->port : TR_DIRECT_DEFAULT_PORT);
         tr_jb_kv_str(&jb, "token", dn->token);
+        tr_jb_kv_bool(&jb, "ipv6", dn->ipv6);
         tr_jb_obj_end(&jb);
     }
     tr_jb_kv_str(&jb, "shareTab", share_tab_direct ? "direct" : "tailscale");

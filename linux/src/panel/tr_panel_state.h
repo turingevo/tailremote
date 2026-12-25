@@ -62,6 +62,7 @@ typedef struct {
     /* Share tab & Direct Network (LAN / VPN) */
     tr_share_tab_t share_tab;
     bool direct_enabled;
+    bool direct_ipv6;
     uint16_t direct_port;
     char direct_token[64];
     char direct_addrs[8][64];
