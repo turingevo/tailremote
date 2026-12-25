@@ -9,6 +9,7 @@
 #include "util/tr_diag.h"
 #include "util/tr_hypr.h"
 #include "x11/tr_x11.h"
+#include "greeter/tr_greeter.h"
 
 #include <arpa/inet.h>
 #include <dlfcn.h>
@@ -68,6 +69,7 @@ static void print_help(void) {
         "  tailremote                  Open the native Hub UI (or 'up' when headless)\n"
         "  tailremote panel [options]  Open the native Hub UI (Wayland or X11)\n"
         "  tailremote up [options]     Start the TailRemote host server\n"
+        "  tailremote greeter-daemon   Root daemon serving TailRemote on the GDM login screen\n"
         "  tailremote status           Show Tailscale, display, encoder, and Omarchy status\n"
         "  tailremote --version, -v    Print version\n"
         "  tailremote --help, -h       Show this help\n\n"
@@ -85,6 +87,7 @@ static void print_help(void) {
         "  --token <TOKEN>             Custom token for --direct mode\n"
         "  --ipv6                      Advertise public IPv6 candidates for Direct Network\n"
         "  --no-serve                  Do not run 'tailscale serve --bg'\n"
+        "  --keep-serve                Keep Tailscale Serve config when exiting\n"
         "  --allow-local               Allow WebRTC offers from 127.0.0.1 (testing)\n",
         TAILREMOTE_VERSION);
 }
@@ -549,6 +552,8 @@ static int cmd_up(int argc, char **argv) {
             cfg.ipv6 = true;
         } else if (strcmp(argv[i], "--no-serve") == 0) {
             cfg.no_serve = true;
+        } else if (strcmp(argv[i], "--keep-serve") == 0) {
+            cfg.keep_serve = true;
         } else if (strcmp(argv[i], "--allow-local") == 0) {
             cfg.allow_local_offer = true;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
@@ -696,6 +701,9 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "up") == 0) {
         return cmd_up(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "greeter-daemon") == 0) {
+        return tr_greeter_run();
     }
     fprintf(stderr, "Unknown command: %s\n\n", argv[1]);
     print_help();

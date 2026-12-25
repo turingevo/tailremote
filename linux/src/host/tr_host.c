@@ -314,7 +314,7 @@ static bool refresh_tailscale_state(tr_host_t *host, bool force_query) {
             pthread_mutex_lock(&host->mu);
             if (host->stopping) {
                 pthread_mutex_unlock(&host->mu);
-                if (serve_rc == 0) {
+                if (serve_rc == 0 && !host->cfg.keep_serve) {
                     tr_tailscale_serve_stop(https_port);
                 }
                 return false;
@@ -731,7 +731,9 @@ void tr_host_stop(tr_host_t *host) {
         host->direct_port = 0;
     }
     if (host->serve_owned || host->serve_started) {
-        tr_tailscale_serve_stop(host->cfg.https_port);
+        if (!host->cfg.keep_serve) {
+            tr_tailscale_serve_stop(host->cfg.https_port);
+        }
         host->serve_started = false;
         host->serve_owned = false;
     }

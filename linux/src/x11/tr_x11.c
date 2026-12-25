@@ -16,8 +16,15 @@
 
 static pthread_once_t g_x11_init_once = PTHREAD_ONCE_INIT;
 
+static int x11_ignore_error(Display *dpy, XErrorEvent *ev) {
+    (void)dpy;
+    (void)ev;
+    return 0;
+}
+
 static void x11_init_once(void) {
     XInitThreads();
+    XSetErrorHandler(x11_ignore_error);
 }
 
 bool tr_x11_init(void) {

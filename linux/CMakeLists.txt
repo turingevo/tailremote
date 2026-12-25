@@ -181,6 +181,7 @@ set(TR_LINUX_SOURCES
   src/x11/tr_x11.c
   src/capture/tr_capture_x11.c
   src/input/tr_input_x11.c
+  src/greeter/tr_greeter.c
   src/tr_wayland_dnd.c
   src/tr_wayland_dnd_protocol.c
   src/tr_drop_target_hypr.c

@@ -107,6 +107,8 @@ fi
 
 install -Dm644 "${SOURCE_DIR}/linux/packaging/tailremote-host.service" \
     "${STAGE_DIR}/usr/lib/systemd/user/tailremote-host.service"
+install -Dm644 "${SOURCE_DIR}/linux/packaging/tailremote-greeter.service" \
+    "${STAGE_DIR}/usr/lib/systemd/system/tailremote-greeter.service"
 install -Dm755 "${SOURCE_DIR}/linux/packaging/waybar-tailremote.sh" \
     "${STAGE_DIR}/usr/share/tailremote/waybar-tailremote.sh"
 install -Dm644 "${SOURCE_DIR}/linux/packaging/tailremote.desktop" \
@@ -195,6 +197,11 @@ if [ "$1" = "configure" ]; then
     if command -v gtk-update-icon-cache >/dev/null 2>&1; then
         gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
     fi
+    if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+        systemctl daemon-reload || true
+        systemctl enable tailremote-greeter.service >/dev/null 2>&1 || true
+        systemctl restart tailremote-greeter.service >/dev/null 2>&1 || true
+    fi
 fi
 EOF
 chmod 0755 "${STAGE_DIR}/DEBIAN/postinst"
@@ -204,6 +211,11 @@ cat > "${STAGE_DIR}/DEBIAN/postrm" <<'EOF'
 set -e
 
 if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+        systemctl stop tailremote-greeter.service >/dev/null 2>&1 || true
+        systemctl disable tailremote-greeter.service >/dev/null 2>&1 || true
+        systemctl daemon-reload || true
+    fi
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database -q /usr/share/applications || true
     fi

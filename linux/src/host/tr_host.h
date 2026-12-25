@@ -17,6 +17,7 @@ typedef struct {
     const char *direct_token;   /* Optional pre-set Direct Network token (auto-generated if NULL) */
     bool ipv6;                  /* Advertise public IPv6 candidates for Direct Network */
     bool no_serve;              /* Skip running `tailscale serve` automatically */
+    bool keep_serve;            /* Do not remove Tailscale Serve config on shutdown */
     bool allow_local_offer;     /* Allow /api/offer from 127.0.0.1 (for local testing) */
 } tr_host_config_t;
 

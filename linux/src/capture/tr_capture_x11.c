@@ -112,6 +112,14 @@ static void slot_destroy(tr_capture_x11_t *x11, x11_slot_t *s) {
     s->standard_layout = false;
 }
 
+static atomic_int g_x11_shm_xerror = ATOMIC_VAR_INIT(0);
+
+static int x11_shm_error_handler(Display *dpy, XErrorEvent *ev) {
+    (void)dpy;
+    atomic_store(&g_x11_shm_xerror, (int)ev->error_code);
+    return 0;
+}
+
 static bool slot_ensure_conv(x11_slot_t *s, size_t need) {
     if (s->conv_cap >= need) {
         return true;
@@ -154,8 +162,13 @@ static bool slot_alloc(tr_capture_x11_t *x11, x11_slot_t *s, uint32_t w, uint32_
                     s->shminfo.shmid = s->shmid;
                     s->shminfo.shmaddr = (char *)addr;
                     s->shminfo.readOnly = False;
-                    if (XShmAttach(x11->dpy, &s->shminfo)) {
-                        XSync(x11->dpy, False);
+                    XErrorHandler old_handler = XSetErrorHandler(x11_shm_error_handler);
+                    atomic_store(&g_x11_shm_xerror, 0);
+                    Bool attached = XShmAttach(x11->dpy, &s->shminfo);
+                    XSync(x11->dpy, False);
+                    int shm_err = atomic_load(&g_x11_shm_xerror);
+                    XSetErrorHandler(old_handler);
+                    if (attached && shm_err == 0) {
                         (void)shmctl(s->shmid, IPC_RMID, NULL);
                         s->shm_addr = (uint8_t *)addr;
                         s->shm_attached = true;
@@ -170,6 +183,7 @@ static bool slot_alloc(tr_capture_x11_t *x11, x11_slot_t *s, uint32_t w, uint32_
                         (void)shmctl(s->shmid, IPC_RMID, NULL);
                         shmdt(addr);
                         s->img->data = NULL;
+                        x11->has_shm = false;
                     }
                 } else {
                     (void)shmctl(s->shmid, IPC_RMID, NULL);
@@ -437,6 +451,10 @@ static void *x11_capture_thread_main(void *arg) {
     x11->visual = DefaultVisual(x11->dpy, x11->screen);
     x11->depth = DefaultDepth(x11->dpy, x11->screen);
     x11->has_shm = XShmQueryExtension(x11->dpy) ? true : false;
+    const char *no_shm = getenv("TAILREMOTE_X11_DISABLE_SHM");
+    if (no_shm && no_shm[0] == '1') {
+        x11->has_shm = false;
+    }
     int ev_base = 0, err_base = 0;
     x11->has_xfixes = XFixesQueryExtension(x11->dpy, &ev_base, &err_base) ? true : false;
 
