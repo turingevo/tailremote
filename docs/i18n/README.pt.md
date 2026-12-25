@@ -13,8 +13,8 @@
 **[Site](https://tailremote.com/pt)** &nbsp;·&nbsp; **[Docs](https://tailremote.com/pt/docs)** &nbsp;·&nbsp; **[1º Benchmark](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Benchmark Mac](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)** &nbsp;·&nbsp; **[Apoiar](https://buymeacoffee.com/lewisorton)**
 
 <sub>
-<a href="../../README.md">English</a> ·
-<a href="README.zh-CN.md">简体中文</a> ·
+<a href="README.en.md">English</a> ·
+<a href="../../README.md">简体中文</a> ·
 <a href="README.zh-TW.md">繁體中文</a> ·
 <a href="README.ja.md">日本語</a> ·
 <a href="README.ko.md">한국어</a> ·
