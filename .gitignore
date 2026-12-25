@@ -7,3 +7,8 @@ macos/dist/
 __pycache__/
 dist/
 tailrtc/.deps/
+
+# Local build outputs
+linux/build/
+build-linux/
+build-linux-asan/
