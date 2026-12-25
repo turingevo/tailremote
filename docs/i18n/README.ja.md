@@ -1,3 +1,5 @@
+> **このフォークについて**：個人で保守しており、TailRemote 公式とは無関係です · QQ グループ `873673497` · 世界トップ級モデル API <https://api.turingevo.com> · ウェブサイト <https://turingevo.com>
+
 <div align="center">
 
 <br />
@@ -10,7 +12,7 @@
 
 **[ネイティブアプリ：iPad・Android・デスクトップ & Steam Deck（Steam 経由） · TestFlight 参加 →](https://tailremote.com/ja/apps)**
 
-**[公式サイト](https://tailremote.com/ja)** &nbsp;·&nbsp; **[ドキュメント](https://tailremote.com/ja/docs)** &nbsp;·&nbsp; **[ベンチマーク1位](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Mac ベンチマーク](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)** &nbsp;·&nbsp; **[サポート](https://buymeacoffee.com/lewisorton)**
+**[公式サイト](https://tailremote.com/ja)** &nbsp;·&nbsp; **[ドキュメント](https://tailremote.com/ja/docs)** &nbsp;·&nbsp; **[ベンチマーク1位](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Mac ベンチマーク](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)**
 
 <sub>
 <a href="README.en.md">English</a> ·
@@ -163,21 +165,13 @@ Apple 公証（`macos/release.sh`）、ベンチマーク、E2E テスト手順�
 
 TailRemote は明確な設計方針のもとクリーンルーム方式で開発している**オープンソース（外部コントリビューション非対応）プロジェクト**のため、外部からの Pull Request やコードパッチ・実装案は受け付けていません（外部 PR は自動でクローズされます）。再現手順付きの明確なバグ報告、テストケース、`tailremote status` を含む実環境での診断情報、機能や設計の方向性に関する提案を [Issue](https://github.com/LewisOrton/tailremote/issues) でお寄せいただけると大きな助けになります。
 
-<br />
-
-## サポート
-
-TailRemote が有料リモートデスクトップの代わりになったり日々の作業に役立ったら、今後の開発を応援していただけると嬉しいです：
-
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20TailRemote-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/lewisorton)
-
 ---
 
 <div align="center">
 
 <sub>
 <a href="../../LICENSE">AGPL-3.0</a> ライセンス · <a href="../../SECURITY.md">セキュリティ</a> · <a href="../../THIRD_PARTY_LICENSES.md">サードパーティライセンス</a> · Tailscale Inc. とは提携していません<br />
-Built by <a href="https://lewiso.com/about">Lewis Orton</a> · <a href="https://buymeacoffee.com/lewisorton">サポート</a>
+Built by <a href="https://lewiso.com/about">Lewis Orton</a>
 </sub>
 
 </div>

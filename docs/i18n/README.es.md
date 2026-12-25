@@ -1,3 +1,5 @@
+> **Acerca de este fork**: Mantenido de forma independiente, sin afiliación con el proyecto oficial TailRemote · Grupo QQ `873673497` · API de modelos insignia globales <https://api.turingevo.com> · Sitio web <https://turingevo.com>
+
 <div align="center">
 
 <br />
@@ -10,7 +12,7 @@
 
 **[Apps nativas: iPad, Android, Escritorio y Steam Deck (vía Steam) · Unirse a TestFlight →](https://tailremote.com/es/apps)**
 
-**[Sitio web](https://tailremote.com/es)** &nbsp;·&nbsp; **[Docs](https://tailremote.com/es/docs)** &nbsp;·&nbsp; **[N.º 1 Benchmark](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Benchmark Mac](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)** &nbsp;·&nbsp; **[Apoyar](https://buymeacoffee.com/lewisorton)**
+**[Sitio web](https://tailremote.com/es)** &nbsp;·&nbsp; **[Docs](https://tailremote.com/es/docs)** &nbsp;·&nbsp; **[N.º 1 Benchmark](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Benchmark Mac](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)**
 
 <sub>
 <a href="README.en.md">English</a> ·
@@ -163,21 +165,13 @@ Consulta **[docs/DEVELOPMENT.md](../DEVELOPMENT.md)** para notarización de Appl
 
 TailRemote es un proyecto **open-source con criterio propio** (no abierto a contribuciones externas) mantenido bajo un enfoque clean-room, por lo que no se necesitan ni se aceptan Pull Requests externos ni parches o propuestas de implementación de código (los PR externos se cierran automáticamente). Lo que realmente ayuda es abrir un [Issue](https://github.com/LewisOrton/tailremote/issues) con informes de errores claros y pasos para reproducirlos, casos de prueba, diagnósticos reales (incluido `tailremote status`) o sugerencias de funciones y diseño.
 
-<br />
-
-## Apoyar
-
-Si TailRemote reemplazó una suscripción de escritorio remoto de pago o te ahorró problemas, puedes apoyar su desarrollo:
-
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20TailRemote-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/lewisorton)
-
 ---
 
 <div align="center">
 
 <sub>
 Licenciado bajo <a href="../../LICENSE">AGPL-3.0</a> · <a href="../../SECURITY.md">Seguridad</a> · <a href="../../THIRD_PARTY_LICENSES.md">Licencias de terceros</a> · No afiliado a Tailscale Inc.<br />
-Creado por <a href="https://lewiso.com/about">Lewis Orton</a> · <a href="https://buymeacoffee.com/lewisorton">Apoyar</a>
+Creado por <a href="https://lewiso.com/about">Lewis Orton</a>
 </sub>
 
 </div>

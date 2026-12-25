@@ -1,3 +1,5 @@
+> **About this fork**: Independently maintained, not affiliated with the official TailRemote project · QQ group `873673497` · Global flagship model API <https://api.turingevo.com> · Website <https://turingevo.com>
+
 <div align="center">
 
 <br />
@@ -10,7 +12,7 @@
 
 **[Native Apps: iPad, Android, Desktop & Steam Deck (via Steam) · Join TestFlight →](https://tailremote.com/apps)**
 
-**[Website](https://tailremote.com)** &nbsp;·&nbsp; **[Docs](https://tailremote.com/docs)** &nbsp;·&nbsp; **[#1 Benchmark](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Mac Benchmark](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)** &nbsp;·&nbsp; **[Support](https://buymeacoffee.com/lewisorton)**
+**[Website](https://tailremote.com)** &nbsp;·&nbsp; **[Docs](https://tailremote.com/docs)** &nbsp;·&nbsp; **[#1 Benchmark](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Mac Benchmark](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)**
 
 <sub>
 <a href="../../README.md">简体中文（默认）</a> ·
@@ -368,21 +370,13 @@ TailRemote is an **opinionated, open-source** (not open-contribution) project ma
 </picture>
 </div>
 
-<br />
-
-## Support
-
-If TailRemote replaced a paid remote desktop subscription or saved you a headache, consider supporting ongoing development:
-
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20TailRemote-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/lewisorton)
-
 ---
 
 <div align="center">
 
 <sub>
 Licensed under <a href="../../LICENSE">AGPL-3.0</a> · <a href="../../SECURITY.md">Security</a> · <a href="../../THIRD_PARTY_LICENSES.md">Third-Party Licenses</a> · Not affiliated with Tailscale Inc.<br />
-Built by <a href="https://lewiso.com/about">Lewis Orton</a> · <a href="https://x.com/mumblinglewis">X (@mumblinglewis)</a> · <a href="https://buymeacoffee.com/lewisorton">Support</a>
+Built by <a href="https://lewiso.com/about">Lewis Orton</a> · <a href="https://x.com/mumblinglewis">X (@mumblinglewis)</a>
 </sub>
 
 </div>
