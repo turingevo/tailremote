@@ -136,6 +136,10 @@ struct tr_host {
     pthread_cond_t reaper_cv;
     bool reaper_stop;
     atomic_bool update_stop;
+
+    pthread_t clip_thread;
+    bool clip_thread_started;
+    atomic_bool clip_stop;
 };
 
 /* tr_host.c */

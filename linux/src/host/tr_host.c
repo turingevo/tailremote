@@ -415,6 +415,68 @@ static uint64_t run_update_check(tr_host_t *host, uint64_t now) {
     return now + 6ULL * 3600ULL * 1000ULL;
 }
 
+static void *clipboard_thread_main(void *arg) {
+    tr_host_t *host = (tr_host_t *)arg;
+    char *last = NULL;
+    bool have_baseline = false;
+
+    while (!atomic_load(&host->clip_stop)) {
+        bool has_conn = false;
+        pthread_mutex_lock(&host->mu);
+        for (int i = 0; i < TR_MAX_SESSIONS; ++i) {
+            tr_session_t *s = host->sessions[i];
+            if (s && atomic_load(&s->connected)) {
+                has_conn = true;
+                break;
+            }
+        }
+        pthread_mutex_unlock(&host->mu);
+
+        if (!has_conn) {
+            free(last);
+            last = NULL;
+            have_baseline = false;
+        } else {
+            char *text = tr_transfer_clipboard_get_text(host->transfer);
+            if (!text) {
+                text = strdup("");
+            }
+            if (!have_baseline) {
+                free(last);
+                last = text;
+                text = NULL;
+                have_baseline = true;
+            } else if (!last || strcmp(last, text) != 0) {
+                static const uint8_t k_clip_fetch[6] = {0x12u, 1u, 0u, 0u, 0u, 0u};
+                bool sent = false;
+                pthread_mutex_lock(&host->mu);
+                for (int i = 0; i < TR_MAX_SESSIONS; ++i) {
+                    tr_session_t *s = host->sessions[i];
+                    if (s && s->rtc && atomic_load(&s->connected) &&
+                        tailrtc_send_datachannel_binary(s->rtc, k_clip_fetch,
+                                                        sizeof(k_clip_fetch)) == 0) {
+                        sent = true;
+                    }
+                }
+                pthread_mutex_unlock(&host->mu);
+                if (sent) {
+                    free(last);
+                    last = text;
+                    text = NULL;
+                }
+            }
+            free(text);
+        }
+
+        struct timespec nap = { .tv_sec = 0, .tv_nsec = 300 * 1000 * 1000 };
+        while (nanosleep(&nap, &nap) != 0 && errno == EINTR && !atomic_load(&host->clip_stop)) {
+        }
+    }
+
+    free(last);
+    return NULL;
+}
+
 static void *reaper_thread_main(void *arg) {
     tr_host_t *host = (tr_host_t *)arg;
     uint64_t start_ms = tr_host_now_ms();
@@ -617,6 +679,10 @@ int tr_host_start(tr_host_t *host) {
     if (pthread_create(&host->reaper_thread, NULL, reaper_thread_main, host) == 0) {
         host->reaper_started = true;
     }
+    atomic_store(&host->clip_stop, false);
+    if (pthread_create(&host->clip_thread, NULL, clipboard_thread_main, host) == 0) {
+        host->clip_thread_started = true;
+    }
 
     char note[384];
     snprintf(note, sizeof(note), "Listening at %s", host->url);
@@ -630,6 +696,11 @@ void tr_host_stop(tr_host_t *host) {
     pthread_mutex_lock(&host->mu);
     host->stopping = true;
     pthread_mutex_unlock(&host->mu);
+    atomic_store(&host->clip_stop, true);
+    if (host->clip_thread_started) {
+        pthread_join(host->clip_thread, NULL);
+        host->clip_thread_started = false;
+    }
     if (host->reaper_started) {
         pthread_mutex_lock(&host->reaper_mu);
         host->reaper_stop = true;
