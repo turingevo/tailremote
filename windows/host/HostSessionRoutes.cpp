@@ -42,6 +42,7 @@ struct StreamOptions {
     std::optional<int> fps;
     std::optional<int> cap;
     std::optional<bool> showCursor;
+    std::optional<PixelSize> maxSize;
 };
 bool parseStreamOptions(JsonVal body, StreamOptions& out, std::string* err = nullptr) {
     if (!body["fps"].isNull()) {
@@ -53,6 +54,15 @@ bool parseStreamOptions(JsonVal body, StreamOptions& out, std::string* err = nul
         int v = 0;
         if (!parseBitrateLimit(body, v, err)) return false;
         out.cap = v;
+    }
+    if (body.boolean("updateMaxSize", false)) {
+        const auto w = body["maxWidth"], h = body["maxHeight"];
+        if (!w.isInt() || !h.isInt() || !((w.i64() == 0 && h.i64() == 0) ||
+            (w.i64() >= 320 && w.i64() <= 16384 && h.i64() >= 320 && h.i64() <= 16384))) {
+            if (err) *err = "Invalid capture size";
+            return false;
+        }
+        out.maxSize = PixelSize{static_cast<int>(w.i64()), static_cast<int>(h.i64())};
     }
     if (body["showCursor"].isBool()) out.showCursor = body.boolean("showCursor");
     return true;
@@ -125,6 +135,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
     srv.Get("/api/control-state", control);
     srv.Post("/api/control-state", control);
     srv.Post("/api/offer", [&, isDirect, ownerOf](const Req& r, Res& res){
+        if (!test) state.updaterMgr.checkIfStale(resolvedLanguage(), skippedUpdateVersion());
         if (!isDirect && !test && local(r)) return replyError(res, "Open TailRemote from another tailnet device", 403);
         if (!test) wakeDisplay();
         auto offerDoc = parseBody(r.body);
@@ -136,7 +147,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
         if (!parseFrameRate(offer["fps"], fps, &parseErr) || !parseBitrateLimit(offer, cap, &parseErr))
             return replyError(res, parseErr, 400);
 
-        std::string ip, dns, key, idErr;
+        std::string dns, key, idErr;
         std::vector<std::string> hostIPs;
         if (!generateId(key, &idErr)) return replyError(res, idErr, 400);
         auto owner = ownerOf(r);
@@ -172,7 +183,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
                     return replyError(res, "Authentication required.", 401);
                 }
                 const bool wantIPv6 = directCfg.ipv6;
-                ip = resolveDirectHostIP(r.get_header_value("Host"), owner, wantIPv6);
+                auto ip = resolveDirectHostIP(r.get_header_value("Host"), owner, wantIPv6);
                 if (!ip.empty()) hostIPs.push_back(ip);
                 for (const auto& iface : listDirectInterfaces(wantIPv6)) {
                     if (hostIPs.size() >= 16) break;
@@ -183,9 +194,8 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
                     return replyError(res, "No active network interface available for Direct Network.", 500);
                 }
             } else {
-                ip = net.ip;
-                if (ip.empty()) return replyError(res, "No Tailscale IPv4 address", 400);
-                hostIPs.push_back(ip);
+                hostIPs = net.candidateIps();
+                if (hostIPs.empty()) return replyError(res, "No Tailscale IP address", 400);
                 if (!test) {
                     for (const auto& peer : net.peers) for (const auto& address : peer.ips)
                         if (address == owner) dns = peer.dns;
@@ -306,9 +316,12 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
             auto i = sessions.find(r.segment);
             if (i == sessions.end() || i->second.owner != ownerOf(r)) return replyError(res, "Session closed", 404);
             session = i->second.session;
-            hostIPs = i->second.hostIPs;
-            if (hostIPs.empty() && !net.ip.empty()) hostIPs.push_back(net.ip);
             sessDirect = i->second.direct;
+            if (!i->second.hostIPs.empty()) {
+                hostIPs = i->second.hostIPs;
+            } else if (!sessDirect) {
+                hostIPs = net.candidateIps();
+            }
             if (!sessDirect) {
                 networkPath = lookupPeerNetworkInfo(net.peers, i->second.owner).networkPath;
             }
@@ -324,8 +337,10 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
             StreamOptions opts;
             std::string parseErr;
             if (!parseStreamOptions(bodyDoc.root(), opts, &parseErr)) return replyError(res, parseErr, 400);
-            if (!session->updateStream(opts.fps, opts.cap, opts.showCursor, &parseErr)) return replyError(res, parseErr, 400);
-            return replyEmpty(res);
+            if (!session->updateStream(opts.fps, opts.cap, opts.showCursor, &parseErr, opts.maxSize)) return replyError(res, parseErr, 400);
+            auto doc = MutJsonDoc::object();
+            if (opts.maxSize) doc.root().set("maxSizeApplied", true);
+            return reply(res, doc);
         }
         if (r.method == "POST" && r.path.ends_with("/display")) {
             if (session->expired()) return replyError(res, "Session closed", 404);

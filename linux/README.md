@@ -107,7 +107,7 @@ To keep issues organized, please upvote or comment on the pinned **[Linux Suppor
 
 ## Build from source
 
-Requires CMake 3.20+, Ninja, pkg-config, a C11 compiler, Wayland development headers (`wayland-protocols`), X11 development headers (`libx11-dev`, `libxrandr-dev`, `libxtst-dev`, `libxfixes-dev`, `libxext-dev`), and OpenSSL (`libssl-dev` / `openssl`). Install PipeWire (`libpipewire-0.3-dev`) for audio/portal capture, `libsystemd` (`libsystemd-dev`) for `xdg-desktop-portal` and greeter session detection, `libpulse` (`libpulse-dev`) for PulseAudio monitor audio, plus `libei` (`libei-dev`) for virtual display input (`libxkbcommon`, `wl-clipboard`, `xclip`, and `cairo`/`pango` are runtime dependencies).
+Requires CMake 3.20+, Ninja, pkg-config, a C11 compiler, Wayland development headers (`wayland-protocols`), X11 development headers (`libx11-dev`, `libxrandr-dev`, `libxtst-dev`, `libxfixes-dev`, `libxext-dev`), DRM headers (`libdrm-dev` / `libdrm`), OpenSSL (`libssl-dev` / `openssl`), and PAM headers (`libpam0g-dev` / `pam`). Install PipeWire (`libpipewire-0.3-dev`) for audio/portal capture, `libsystemd` (`libsystemd-dev`) for `xdg-desktop-portal` and greeter session detection, `libpulse` (`libpulse-dev`) for PulseAudio monitor audio, plus `libei` (`libei-dev`) for virtual display input (`libxkbcommon`, `wl-clipboard`, `xclip`, and `cairo`/`pango` are runtime dependencies).
 
 ```sh
 # Ubuntu 22.04 (glibc 2.35) requires disabling DT_RELR:

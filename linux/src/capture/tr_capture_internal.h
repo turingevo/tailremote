@@ -91,6 +91,7 @@ struct tr_capture {
 
     pthread_t    thread;
     bool         started;
+    char         startup_error[128];
     atomic_bool  active;
     atomic_bool  is_headless;
     bool         cursor_hidden_acquired;
@@ -99,6 +100,7 @@ struct tr_capture {
     atomic_bool  show_cursor;
     atomic_bool  cursor_dirty;
     atomic_bool  dmabuf_disabled;
+    bool hdr;
     int          wake_fd;
 
     /* Wayland objects (capture thread only) */
@@ -173,6 +175,7 @@ struct tr_capture {
 
     bool                 use_portal;
     bool                 portal_is_virtual;
+    uint32_t             portal_node_id;
     tr_portal_session_t *portal_session;
     tr_capture_pw_t     *pw_cap;
 

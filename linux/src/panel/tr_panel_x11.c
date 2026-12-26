@@ -78,7 +78,7 @@ static void panel_x11_set_pointer(panel_x11_t *x, tr_wl_panel_t *p, int px, int 
 
 static void panel_x11_scroll(tr_wl_panel_t *p, int button) {
     double delta = (button == Button4) ? -60.0 : 60.0;
-    double max_sc = tr_panel_max_peers_scroll(&p->layout, p->state.peer_count);
+    double max_sc = tr_panel_max_content_scroll(&p->layout);
     double ns = p->scroll_y + delta;
     if (ns < 0.0) ns = 0.0;
     if (ns > max_sc) ns = max_sc;
@@ -217,8 +217,10 @@ static bool panel_x11_draw(panel_x11_t *x, tr_wl_panel_t *p) {
         p->gfx.surface_destroy(surf);
         return false;
     }
+    int64_t now_epoch = (int64_t)time(NULL);
     tr_panel_render(&p->gfx, cr, 1.0, 1.0, &p->layout, &p->pal, &p->state,
-                    p->scroll_y, p->hovered, p->pressed, tr_panel_monotonic_ms());
+                    p->scroll_y, p->hovered, p->pressed, (tr_hit_t){ TR_HIT_NONE, -1 },
+                    tr_panel_monotonic_ms(), now_epoch);
     p->gfx.surface_flush(surf);
     p->gfx.destroy(cr);
     p->gfx.surface_destroy(surf);
@@ -462,7 +464,7 @@ int tr_panel_run_x11(const tr_panel_config_t *cfg) {
     p.state.server_decorations = true;
     p.state.shadow_pad = 0;
     tr_panel_preferred_size(&p.state, &p.width, &p.height);
-    tr_panel_compute_layout(p.width, p.height, &p.state, &p.layout);
+    tr_panel_compute_layout(&p.gfx, p.width, p.height, &p.state, &p.layout);
     p.last_refresh_ms = tr_panel_monotonic_ms();
     if (p.cfg.fuzz_steps == 0) {
         tr_panel_start_refresh_async(&p);
