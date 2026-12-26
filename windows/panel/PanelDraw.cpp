@@ -186,6 +186,12 @@ static void drawControl(int id) {
         drawCheckbox(pxf(2.0f), cbY, cbSize, checked, hot, enabled);
         drawText(controls[id].text, fmtRegular.Get(), cbSize + pxf(8.0f), 0.0f,
                  float(bw) - cbSize - pxf(8.0f), float(bh), enabled ? muted : line);
+    } else if (id == DirIpv6) {
+        float cbSize = pxf(15.0f);
+        float cbY = (float(bh) - cbSize) * 0.5f;
+        drawCheckbox(0.0f, cbY, cbSize, model.directIpv6, hot, enabled);
+        drawText(controls[id].text, fmtRegular.Get(), cbSize + pxf(8.0f), 0.0f,
+                 float(bw) - cbSize - pxf(8.0f), float(bh), enabled ? ink : muted);
     } else if (id >= FirstPeer) {
         size_t index = id - FirstPeer;
         if (hot || pressed)
@@ -595,7 +601,7 @@ void paint() {
                                             pxf(82 + cardH)-scrollY), D2D1_ANTIALIAS_MODE_ALIASED);
         for (int id : {HostLabel, HintLabel, Copy, QR, TsOpenConsole, TsCopyAiBtn, DirectTitle, DirToggle,
                        DirectSubtitle, DirCopyAiBtn, DirPortPill, DirAddrCombo, NoInterface, DirCopyBtn, DirResetBtn,
-                       DirQrBtn})
+                       DirIpv6, DirQrBtn})
             drawControl(id);
         rt->PopAxisAlignedClip();
         drawControl(PeersTitle);

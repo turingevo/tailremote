@@ -224,13 +224,15 @@ void layout() {
     }
 
     // Direct Network inline card controls (top-right toggle pinned at cardTop + 22)
-    float dirTitleW = std::min(float(width - 190), measureTextWidth(controls[DirectTitle].text, fmtHost.Get()) /
+    float dirTitleW = std::min(float(width - 250), measureTextWidth(controls[DirectTitle].text, fmtHost.Get()) /
                                                        (float(dpi * textScale) / 9600.0f) + 6.0f);
     int dirTitleDip = std::max(40, int(std::ceil(dirTitleW)));
     const int dirErrShift = model.directError.empty() ? 0 : 42;
     putScrollable(DirectTitle, 36, cardTop + 14, dirTitleDip, 21);
     putScrollable(DirPortPill, 36 + dirTitleDip + 6, cardTop + 14, 58, 20);
-    putScrollable(DirToggle, width - 36 - 38, cardTop + 22, 38, 22);
+    const int dirToggleX = width - 36 - 38;
+    putScrollable(DirToggle, dirToggleX, cardTop + 22, 38, 22);
+    putScrollable(DirIpv6, dirToggleX - 8 - 62, cardTop + 22, 62, 22);
     putScrollable(DirectSubtitle, 36, cardTop + 37, width - 122, 18);
     {
         float scaleF = float(dpi * textScale) / 9600.0f;
@@ -294,6 +296,7 @@ struct RenderCache {
     bool dirActive = false;
     bool directError = false;
     bool directEnabled = false;
+    bool directIpv6 = false;
     bool errHint = false;
     bool httpsReq = false;
     bool tsUnexpected = false;
@@ -427,6 +430,7 @@ void render(bool forceLayout) {
     set(DirectSubtitle, sub);
     set(DirCopyAiBtn, T(dirAiCopied ? tv::i18n::Key::AiCopiedBtn : tv::i18n::Key::AiCopyBtn));
     set(DirCopyBtn, T(directCopied ? tv::i18n::Key::BtnCopied : tv::i18n::Key::BtnCopyLink));
+    set(DirIpv6, L"IPv6");
     if (dirAiCopied != c.dirAiCopied) {
         c.dirAiCopied = dirAiCopied;
         needLayout = true;
@@ -463,6 +467,7 @@ void render(bool forceLayout) {
     showIfChanged(NoInterface, showExpanded && model.directAddresses.empty());
     showIfChanged(DirCopyBtn, showExpanded);
     showIfChanged(DirResetBtn, showExpanded);
+    showIfChanged(DirIpv6, showExpanded);
     showIfChanged(DirQrBtn, showExpanded && directQr.has_value());
 
     enableIfChanged(DirToggle, model.reachable);
@@ -470,11 +475,16 @@ void render(bool forceLayout) {
     enableIfChanged(DirPortPill, model.reachable);
     enableIfChanged(DirCopyBtn, showExpanded && !share.empty());
     enableIfChanged(DirResetBtn, showExpanded && model.reachable);
+    enableIfChanged(DirIpv6, showExpanded && model.reachable);
     enableIfChanged(DirQrBtn, showExpanded && directQr.has_value());
 
     if (model.directEnabled != c.directEnabled) {
         c.directEnabled = model.directEnabled;
         invalidateControl(DirToggle);
+    }
+    if (model.directIpv6 != c.directIpv6) {
+        c.directIpv6 = model.directIpv6;
+        invalidateControl(DirIpv6);
     }
 
     const bool tsActive = !model.url.empty() && model.networkError.empty();

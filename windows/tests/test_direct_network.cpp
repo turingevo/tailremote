@@ -66,6 +66,23 @@ int main() {
     CHECK(resolveDirectHostIP("192.168.1.20:7444", "192.168.1.55", active, linkLocal) == "192.168.1.20");
     CHECK(resolveDirectHostIP("host.local:7444", "192.168.1.55", emptyActive, linkLocal).empty());
 
+    // Global IPv6 host resolution and bracketed URL formatting
+    DirectInterface v6if{"WLAN", "240e:1234:5678::10", "LAN \xC2\xB7 240e:1234:5678::10"};
+    const std::vector<DirectInterface> activeV6{wlan, v6if};
+    const std::vector<DirectInterface> onlyV6{v6if};
+    CHECK(resolveDirectHostIP("[240e:1234:5678::10]:7444", "240e:1234:5678::20", activeV6, emptyLinkLocal) ==
+          "240e:1234:5678::10");
+    CHECK(resolveDirectHostIP("[240E:1234:5678:0:0:0:0:10]:7444", "240e:1234:5678::20", activeV6, emptyLinkLocal) ==
+          "240e:1234:5678::10");
+    CHECK(resolveDirectHostIP("host.local:7444", "240e:1234:5678::20", onlyV6, emptyLinkLocal) ==
+          "240e:1234:5678::10");
+    CHECK(directBaseURL("240e:1234:5678::10", 7444) == "http://[240e:1234:5678::10]:7444");
+    CHECK(directShareURL("240e:1234:5678::10", 7444, "A3K9M7") == "http://[240e:1234:5678::10]:7444/t/A3K9M7");
+    CHECK(directShareURL("240e:1234:5678::10", 7444, "long-token") ==
+          "http://[240e:1234:5678::10]:7444/?token=long-token");
+    CHECK(directQRURL("240e:1234:5678::10", 7444, "A3K9M7") == "HTTP://[240e:1234:5678::10]:7444/T/A3K9M7");
+    CHECK(directShareURL("192.168.1.20", 7444, "A3K9M7") == "http://192.168.1.20:7444/t/A3K9M7");
+
     // 3. Per-boot local management key persistence & safe removal
     {
         wchar_t tempRoot[MAX_PATH]{};
@@ -375,6 +392,16 @@ int main() {
         CHECK(explicitTrueWithTS.enabled);
         CHECK(explicitTrueWithTS.port == 8444);
         CHECK(explicitTrueWithTS.token == "B4M7N9");
+        CHECK(!explicitTrueWithTS.ipv6);
+
+        auto ipv6Doc = JsonDoc::parse(
+            R"({"directNetwork":{"enabled":true,"port":7444,"token":"A3K9M7","ipv6":true}})");
+        auto ipv6Cfg = parseDirectConfig(ipv6Doc.root(), true);
+        CHECK(ipv6Cfg.enabled);
+        CHECK(ipv6Cfg.ipv6);
+        auto ipv6FalseDoc = JsonDoc::parse(
+            R"({"directNetwork":{"enabled":true,"port":7444,"token":"A3K9M7","ipv6":false}})");
+        CHECK(!parseDirectConfig(ipv6FalseDoc.root(), true).ipv6);
     }
 
     std::puts("test_direct_network: ALL PASSED");

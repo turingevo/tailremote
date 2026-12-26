@@ -82,7 +82,7 @@
 
 ### Direct Network IPv6 开关
 
-- 在 Hub 面板 **LAN / VPN** 标签页勾选 **IPv6**，或启动时使用 `tailremote up --ipv6`；
+- 在 Hub 面板 **LAN / VPN** 标签页勾选 **IPv6**，或启动时使用 `tailremote up --ipv6`（Windows 使用 `tailremote direct on --ipv6`，也可在面板 **LAN / VPN** 中勾选）；
 - 设置持久化于 `~/.config/tailremote/settings.json` 的 `directNetwork.ipv6`，也可 `POST /api/direct {"ipv6":true|false}` 切换；
 - 开启后 Direct HTTP 监听双栈绑定（IPv6 不可用时自动回退 IPv4），并在 SDP 中公布公网 IPv6 host candidate；访问地址需使用方括号：
   - 短 token：`http://[240e:...]:7444/t/<token>`

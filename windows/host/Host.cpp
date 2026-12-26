@@ -411,7 +411,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
         registerDirectAuth(*srv, state);
         registerCommonRoutes(*srv, true, state);
 
-        if (!srv->bind_to_port(options ? "127.0.0.1" : "0.0.0.0", next.port)) {
+        if (!srv->bind_to_port(options ? "127.0.0.1" : "::", next.port)) {
             std::string err = "Could not bind Direct Network port " + std::to_string(next.port);
             if (applyErr) *applyErr = err;
             std::lock_guard lock(mutex);
@@ -497,6 +497,8 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             DirectConfig next = prev;
             if (body["enabled"].isBool())
                 next.enabled = body.boolean("enabled");
+            if (body["ipv6"].isBool())
+                next.ipv6 = body.boolean("ipv6");
             if (auto pv = body["port"]; !pv.isNull()) {
                 if (!pv.isInt())
                     return replyError(res, "Direct port must be between 1024 and 65535 (excluding 7443 and 17581).", 400);

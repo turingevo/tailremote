@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstring>
 #include <thread>
 
 namespace tv::http {
@@ -485,27 +486,41 @@ Server::Server() {
 Server::~Server() { stop(); if (wsaOk_) WSACleanup(); }
 int Server::bind(const char* address, int port) {
     if (!wsaOk_) return -1;
-    addrinfo hints{}, *ai = nullptr;
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    hints.ai_flags = AI_NUMERICHOST | AI_NUMERICSERV;
-    if (getaddrinfo(address, std::to_string(port).c_str(), &hints, &ai)) return -1;
     std::lock_guard lock(mutex);
-    SOCKET s = socket(ai->ai_family, SOCK_STREAM, IPPROTO_TCP);
-    BOOL exclusive = TRUE;
-    sockaddr_storage bound{};
-    int len = sizeof(bound);
-    int result = -1;
-    if (s != INVALID_SOCKET && listener == INVALID_SOCKET &&
-        !setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<char*>(&exclusive), sizeof(exclusive)) &&
-        !::bind(s, ai->ai_addr, int(ai->ai_addrlen)) && !listen(s, SOMAXCONN) &&
-        !getsockname(s, reinterpret_cast<sockaddr*>(&bound), &len)) {
-        listener = s;
-        stopping_.store(false, std::memory_order_release);
-        result = ntohs(bound.ss_family == AF_INET ? reinterpret_cast<sockaddr_in*>(&bound)->sin_port
-                                                  : reinterpret_cast<sockaddr_in6*>(&bound)->sin6_port);
-    } else if (s != INVALID_SOCKET) closesocket(s);
-    freeaddrinfo(ai);
+    if (listener != INVALID_SOCKET) return -1;
+    auto attempt = [&](const char* addr, bool dualStack) -> int {
+        addrinfo hints{}, *ai = nullptr;
+        hints.ai_family = AF_UNSPEC;
+        hints.ai_socktype = SOCK_STREAM;
+        hints.ai_flags = AI_NUMERICHOST | AI_NUMERICSERV;
+        if (getaddrinfo(addr, std::to_string(port).c_str(), &hints, &ai) || !ai) return -1;
+        SOCKET s = socket(ai->ai_family, SOCK_STREAM, IPPROTO_TCP);
+        BOOL exclusive = TRUE;
+        sockaddr_storage bound{};
+        int len = sizeof(bound);
+        int result = -1;
+        bool dualOk = true;
+        if (s != INVALID_SOCKET && dualStack && ai->ai_family == AF_INET6) {
+            int v6only = 0;
+            dualOk = setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, reinterpret_cast<const char*>(&v6only),
+                                sizeof(v6only)) == 0;
+        }
+        if (s != INVALID_SOCKET && dualOk &&
+            !setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<char*>(&exclusive), sizeof(exclusive)) &&
+            !::bind(s, ai->ai_addr, int(ai->ai_addrlen)) && !listen(s, SOMAXCONN) &&
+            !getsockname(s, reinterpret_cast<sockaddr*>(&bound), &len)) {
+            listener = s;
+            stopping_.store(false, std::memory_order_release);
+            result = ntohs(bound.ss_family == AF_INET ? reinterpret_cast<sockaddr_in*>(&bound)->sin_port
+                                                      : reinterpret_cast<sockaddr_in6*>(&bound)->sin6_port);
+        } else if (s != INVALID_SOCKET) {
+            closesocket(s);
+        }
+        freeaddrinfo(ai);
+        return result;
+    };
+    int result = attempt(address, true);
+    if (result < 0 && std::strcmp(address, "::") == 0) result = attempt("0.0.0.0", false);
     return result;
 }
 void Server::listen_after_bind() {

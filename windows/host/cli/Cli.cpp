@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <winhttp.h>
+#include <algorithm>
 #include <charconv>
 #include <cstdio>
 
@@ -88,7 +89,7 @@ void printHelp() {
         "  tailremote status                  Show host status, URL, displays, and online peers\n"
         "  tailremote url                     Print this device's HTTPS remote desktop URL\n"
         "  tailremote update                  Check for updates and install if available\n"
-        "  tailremote direct on [--port N]    Enable Direct Network (LAN / VPN) listener\n"
+        "  tailremote direct on [--port N] [--ipv6] Enable Direct Network (LAN / VPN) listener\n"
         "  tailremote direct off              Disable Direct Network listener\n"
         "  tailremote direct rotate-token     Generate a new Direct Network passcode\n"
         "  tailremote display add [--width W] [--height H] [--hidpi]\n"
@@ -192,9 +193,10 @@ std::optional<int> intFlag(const std::string& name, const std::vector<std::strin
 
 int runDirect(const std::vector<std::string>& args) {
     if (args.size() < 3) {
-        return fail("Usage: tailremote direct on [--port N] | off | rotate-token");
+        return fail("Usage: tailremote direct on [--port N] [--ipv6] | off | rotate-token");
     }
     const std::string& action = args[2];
+    const bool ipv6Flag = std::find(args.begin(), args.end(), "--ipv6") != args.end();
     auto payloadDoc = MutJsonDoc::object();
     std::optional<bool> setEnabled;
     std::optional<int> setPort;
@@ -206,6 +208,7 @@ int runDirect(const std::vector<std::string>& args) {
             setPort = *port;
             payloadDoc.root().set("port", *port);
         }
+        if (ipv6Flag) payloadDoc.root().set("ipv6", true);
     } else if (action == "off") {
         setEnabled = false;
         payloadDoc.root().set("enabled", false);
@@ -226,6 +229,7 @@ int runDirect(const std::vector<std::string>& args) {
         }
         DirectConfig cfg = loadDirectConfig();
         if (setEnabled) cfg.enabled = *setEnabled;
+        if (ipv6Flag && action == "on") cfg.ipv6 = true;
         if (setPort) {
             if (!isValidDirectPort(*setPort))
                 return fail("Direct port must be between 1024 and 65535 (excluding 7443 and 17581).");
@@ -243,7 +247,7 @@ int runDirect(const std::vector<std::string>& args) {
         std::fprintf(stdout, "Direct:   %s (port %d; starts on next `tailremote start`)\n",
                      cfg.enabled ? "enabled" : "disabled", cfg.port);
         if (cfg.enabled && !cfg.token.empty()) {
-            auto ifaces = listDirectInterfaces();
+            auto ifaces = listDirectInterfaces(cfg.ipv6);
             if (!ifaces.empty()) {
                 std::fputs("URLs:\n", stdout);
                 for (const auto& iface : ifaces) {

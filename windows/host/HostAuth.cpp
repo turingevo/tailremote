@@ -27,7 +27,16 @@ std::string peerIP(const Req& req) {
     return trim(chain);
 }
 std::string directPeerIP(const Req& req) {
-    return req.remote_addr.empty() ? "unknown" : req.remote_addr;
+    const std::string& addr = req.remote_addr;
+    if (addr.empty()) return "unknown";
+    if (addr.size() > 7 && addr[0] == ':' && addr[1] == ':') {
+        std::string prefix = toLowerCopy(addr.substr(0, 7));
+        if (prefix == "::ffff:") {
+            std::string tail = addr.substr(7);
+            if (tail.find(':') == std::string::npos && tail.find('.') != std::string::npos) return tail;
+        }
+    }
+    return addr;
 }
 static bool extractDirectCookie(const Req& req, std::string& out) {
     if (!req.has_header("Cookie")) return false;

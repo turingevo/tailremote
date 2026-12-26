@@ -617,6 +617,15 @@ void activate(int id) {
         sendDirectAction(doc.dump());
         return;
     }
+    case DirIpv6: {
+        bool next = !model.directIpv6;
+        auto doc = tv::MutJsonDoc::object();
+        doc.root().set("ipv6", next);
+        model.directIpv6 = next;
+        render();
+        sendDirectAction(doc.dump());
+        return;
+    }
     case Login: {
         pending = !model.login;
         settingsBusy = true;

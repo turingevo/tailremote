@@ -10,6 +10,7 @@ namespace tv {
 struct DirectConfig {
     static constexpr uint16_t kDefaultPort = 7444;
     bool enabled = false;
+    bool ipv6 = false;
     uint16_t port = kDefaultPort;
     std::string token;
 };
@@ -35,8 +36,10 @@ bool isExcludedDirectIPv4(std::string_view ip);
 bool isLinkLocalDirectIPv4(std::string_view ip);
 int directInterfaceRank(const DirectInterface& item, uint32_t ifType, bool isHardware, bool hasGateway);
 
-std::vector<DirectInterface> listDirectInterfaces();
+std::vector<DirectInterface> listDirectInterfaces(bool includeIPv6 = false);
 std::string resolveDirectHostIP(const std::string& hostHeader, const std::string& clientIP);
+std::string resolveDirectHostIP(const std::string& hostHeader, const std::string& clientIP,
+                                bool includeIPv6);
 std::string resolveDirectHostIP(const std::string& hostHeader,
                                 const std::string& clientIP,
                                 const std::vector<DirectInterface>& active,
