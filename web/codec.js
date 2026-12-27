@@ -149,7 +149,15 @@ export async function probeHEVCLevel(display, fps, requirePowerEfficient = true,
   return runProbe(`${base}-bare`, () => 'video/H265', (info) => info.supported);
 }
 
+function isAndroidEmbeddedBrowser(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  if (!nav) return false;
+  const ua = String(nav.userAgent || '');
+  if (!/Android/i.test(ua)) return false;
+  return /(?:Quark|UCBrowser|MQQBrowser|MicroMessenger|baiduboxapp|MiuiBrowser|HuaweiBrowser)\//i.test(ua);
+}
+
 export async function supportsEfficientHEVC(hostCodecs, receiverCodecs, display, fps) {
+  if (isAndroidEmbeddedBrowser()) return false;
   if (!hostCodecs.includes('H265') || !navigator.mediaCapabilities?.decodingInfo) return false;
   if (!hasCompatibleHEVC(receiverCodecs)) return false;
 
@@ -455,26 +463,24 @@ export function codecName(name) {
 export function isHevcDecodeFailure({
   diagBefore,
   diagAfter,
-  keyframeRequested,
   codecPref,
   hostSupportsH264,
   alreadyFellBack,
   streamReady,
 } = {}) {
   if (!diagBefore || !diagAfter) return false;
+  const packetsBefore = diagBefore.packetsReceived || 0;
+  const packetsAfter = diagAfter.packetsReceived || 0;
   return (
     codecPref === 'auto' &&
     !alreadyFellBack &&
     hostSupportsH264 === true &&
-    keyframeRequested === true &&
     /h265|hevc/i.test(diagAfter.codec || '') &&
     !streamReady &&
     diagAfter.framesDecoded === 0 &&
     Math.max(diagBefore.packetsLost || 0, diagAfter.packetsLost || 0) === 0 &&
-    (diagAfter.framesReceived || 0) >= 2 &&
-    (diagAfter.packetsReceived || 0) >= 30 &&
-    (diagAfter.framesReceived || 0) - (diagBefore.framesReceived || 0) >= 2 &&
-    (diagAfter.packetsReceived || 0) - (diagBefore.packetsReceived || 0) >= 15
+    packetsAfter >= 30 &&
+    packetsAfter - packetsBefore >= 15
   );
 }
 
