@@ -511,21 +511,37 @@ void tr_panel_render(const tr_gfx_t *g, cairo_t *cr, double scale_x, double scal
                                login_tw + 2.0, l->footer.h,
                                &f_footer, login_hot ? pal->fg : pal->fg_secondary);
 
+        {
+            bool ver_hot = (hovered.kind == TR_HIT_FOOTER_VERSION);
+            bool ver_prs = (pressed.kind == TR_HIT_FOOTER_VERSION);
+            if (ver_hot || ver_prs) {
+                tr_panel_fill_stroke_rounded_rect(g, cr, l->footer_version.x, l->footer_version.y,
+                                                  l->footer_version.w, l->footer_version.h, 6.0,
+                                                  ver_prs ? pal->press : pal->hover,
+                                                  tr_panel_rgba_make(0, 0, 0, 0), 0.0);
+            }
+            char ver_str[72];
+            snprintf(ver_str, sizeof(ver_str), "v%s", st->version[0] ? st->version : TAILREMOTE_VERSION);
+            tr_panel_draw_text_box(g, cr, ver_str, l->footer_version.x + 6.0, l->footer_version.y,
+                                   l->footer_version.w - 6.0, l->footer_version.h,
+                                   &f_ver, ver_hot ? pal->fg_secondary : pal->fg_muted);
+        }
+
         if (st->update_available && st->update_latest[0]) {
             bool upd_hot = (hovered.kind == TR_HIT_FOOTER_UPDATE);
             bool upd_prs = (pressed.kind == TR_HIT_FOOTER_UPDATE);
             char ulabel[72];
             snprintf(ulabel, sizeof(ulabel), "v%s", st->update_latest);
             double utw = 0.0, uth = 0.0;
-            double max_uw = l->launch_login_box.x - (l->content_x + (double)TR_OUTER_MARGIN) - 12.0;
+            double max_uw = l->footer_update.w;
             if (max_uw < 64.0) max_uw = 64.0;
             tr_panel_measure_text(g, cr, ulabel, &f_pill, max_uw - 30.0, &utw, &uth);
             double up_w = utw + 30.0;
             if (up_w > max_uw) up_w = max_uw;
             double up_h = 24.0;
-            double up_x = l->content_x + (double)TR_OUTER_MARGIN;
-            double up_y = l->footer.y + ((double)TR_FOOTER_H - up_h) * 0.5;
-            l->footer_version = (tr_rect_t){ up_x, up_y, up_w, up_h };
+            double up_x = l->footer_update.x;
+            double up_y = l->footer_update.y;
+            l->footer_update.w = up_w;
 
             double bg_a = upd_prs ? (pal->is_light ? 0.20 : 0.26)
                         : upd_hot ? (pal->is_light ? 0.14 : 0.20)
@@ -541,20 +557,6 @@ void tr_panel_render(const tr_gfx_t *g, cairo_t *cr, double scale_x, double scal
                                             badge_col, pal->accent_fg);
             tr_panel_draw_text_box(g, cr, ulabel, up_x + 22.0, up_y, up_w - 28.0, up_h,
                                    &f_pill, pal->fg);
-        } else {
-            bool ver_hot = (hovered.kind == TR_HIT_FOOTER_VERSION);
-            bool ver_prs = (pressed.kind == TR_HIT_FOOTER_VERSION);
-            if (ver_hot || ver_prs) {
-                tr_panel_fill_stroke_rounded_rect(g, cr, l->footer_version.x, l->footer_version.y,
-                                                  l->footer_version.w, l->footer_version.h, 6.0,
-                                                  ver_prs ? pal->press : pal->hover,
-                                                  tr_panel_rgba_make(0, 0, 0, 0), 0.0);
-            }
-            char ver_str[72];
-            snprintf(ver_str, sizeof(ver_str), "v%s", st->version[0] ? st->version : TAILREMOTE_VERSION);
-            tr_panel_draw_text_box(g, cr, ver_str, l->content_x + (double)TR_OUTER_MARGIN, l->footer_version.y,
-                                   l->footer_version.w, l->footer_version.h,
-                                   &f_ver, ver_hot ? pal->fg_secondary : pal->fg_muted);
         }
     }
 

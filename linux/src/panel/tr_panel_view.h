@@ -278,6 +278,7 @@ typedef struct {
 
     tr_rect_t footer;
     tr_rect_t footer_version;
+    tr_rect_t footer_update;
     tr_rect_t launch_login_hit;
     tr_rect_t launch_login_box;
 

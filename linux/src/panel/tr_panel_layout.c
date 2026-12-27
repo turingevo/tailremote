@@ -382,13 +382,17 @@ void tr_panel_compute_layout(const tr_gfx_t *g, int w, int h, const tr_panel_sta
 
     l->peers_card = (tr_rect_t){ ox + m, peers_y, cw, peers_h };
 
-    /* 5. Footer controls: Left version or update pill | Right Launch at Login checkbox */
+    /* 5. Footer controls: Left current version (+ optional update pill) | Right Launch at Login checkbox */
     bool has_update = (st && st->update_available && st->update_latest[0]);
-    l->footer_version = (tr_rect_t){
-        ox + (has_update ? m : (m - 6.0)),
-        l->footer.y + ((double)TR_FOOTER_H - 24.0) * 0.5,
-        88.0, 24.0
-    };
+    double footer_y = l->footer.y + ((double)TR_FOOTER_H - 24.0) * 0.5;
+    l->footer_version = (tr_rect_t){ ox + m - 6.0, footer_y, 118.0, 24.0 };
+    l->footer_update = (tr_rect_t){ 0.0, 0.0, 0.0, 0.0 };
+    if (has_update) {
+        l->footer_update = (tr_rect_t){
+            l->footer_version.x + l->footer_version.w + 6.0,
+            footer_y, 112.0, 24.0
+        };
+    }
     double login_w = 114.0;
     l->launch_login_hit = (tr_rect_t){
         ox + content_w - m - login_w,
@@ -510,9 +514,11 @@ tr_hit_t tr_panel_hit_test(const tr_layout_t *l, const tr_panel_state_t *st,
     }
 
     if (rect_contains(l->footer_version, x, y)) {
-        h.kind = (st->update_available && st->update_latest[0])
-                     ? TR_HIT_FOOTER_UPDATE
-                     : TR_HIT_FOOTER_VERSION;
+        h.kind = TR_HIT_FOOTER_VERSION;
+        return h;
+    }
+    if (st->update_available && st->update_latest[0] && rect_contains(l->footer_update, x, y)) {
+        h.kind = TR_HIT_FOOTER_UPDATE;
         return h;
     }
     if (rect_contains(l->launch_login_hit, x, y)) {
@@ -637,8 +643,10 @@ bool tr_panel_focus_target(const tr_layout_t *l, const tr_panel_state_t *st, int
         if (st->peers[i].online || st->peers[i].can_wake)
             TARGET(TR_HIT_PEER_ACTION, btn, true, (int)i);
     }
-    TARGET(st->update_available && st->update_latest[0] ? TR_HIT_FOOTER_UPDATE : TR_HIT_FOOTER_VERSION,
-           l->footer_version, false, -1);
+    TARGET(TR_HIT_FOOTER_VERSION, l->footer_version, false, -1);
+    if (st->update_available && st->update_latest[0]) {
+        TARGET(TR_HIT_FOOTER_UPDATE, l->footer_update, false, -1);
+    }
     TARGET(TR_HIT_LAUNCH_LOGIN, l->launch_login_hit, false, -1);
     if (l->close_btn.w > 0.0) TARGET(TR_HIT_CLOSE_BTN, l->close_btn, false, -1);
 #undef TARGET

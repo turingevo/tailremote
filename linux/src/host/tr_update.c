@@ -12,6 +12,7 @@ typedef struct {
     int parts[4];
     int count;
     char prerelease[64];
+    char build[64];
 } tr_semver_t;
 
 static bool validate_dot_identifiers(const char *s, size_t len) {
@@ -56,7 +57,11 @@ static bool parse_semver_strict(const char *raw, tr_semver_t *out,
     const char *plus = (const char *)memchr(raw, '+', len);
     if (plus) {
         size_t plus_pos = (size_t)(plus - raw);
-        if (!validate_dot_identifiers(raw + plus_pos + 1, len - plus_pos - 1)) return false;
+        size_t build_len = len - plus_pos - 1;
+        if (build_len == 0 || build_len >= sizeof(out->build) ||
+            !validate_dot_identifiers(raw + plus_pos + 1, build_len)) return false;
+        memcpy(out->build, raw + plus_pos + 1, build_len);
+        out->build[build_len] = '\0';
         core_end = plus_pos;
     }
 
@@ -155,6 +160,41 @@ static int compare_prerelease(const char *a, const char *b) {
     return 0;
 }
 
+static bool ascii_prefix_ci(const char *s, const char *prefix) {
+    while (*prefix) {
+        char a = *s++, b = *prefix++;
+        if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
+        if (b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
+        if (a != b) return false;
+    }
+    return true;
+}
+
+static int fork_build_number(const char *build) {
+    if (!build || !build[0]) return -1;
+    const char *p = build;
+    if (ascii_prefix_ci(p, "wmx.")) p += 4;
+    else if (ascii_prefix_ci(p, "wmx")) p += 3;
+    else return -1;
+    if (!*p) return -1;
+    int value = 0;
+    for (; *p; ++p) {
+        if (*p < '0' || *p > '9') return -1;
+        if (value > 999999) return -1;
+        value = value * 10 + (*p - '0');
+    }
+    return value;
+}
+
+static int compare_fork_build(const char *remote_build, const char *local_build) {
+    int r = fork_build_number(remote_build);
+    int l = fork_build_number(local_build);
+    if (r >= 0 && l >= 0) return r > l ? 1 : (r < l ? -1 : 0);
+    if (r >= 0 && l < 0) return 1;
+    if (r < 0 && l >= 0) return -1;
+    return 0;
+}
+
 bool tr_update_semver_is_newer(const char *remote, const char *local) {
     tr_semver_t r, l;
     if (!parse_semver_strict(remote, &r, NULL, 0)) return false;
@@ -167,7 +207,7 @@ bool tr_update_semver_is_newer(const char *remote, const char *local) {
     }
     bool r_pre = r.prerelease[0] != '\0';
     bool l_pre = l.prerelease[0] != '\0';
-    if (!r_pre && !l_pre) return false;
+    if (!r_pre && !l_pre) return compare_fork_build(r.build, l.build) > 0;
     if (!r_pre && l_pre) return true;
     if (r_pre && !l_pre) return false;
     return compare_prerelease(r.prerelease, l.prerelease) > 0;
@@ -215,8 +255,10 @@ static bool normalize_sha256_hex(const char *raw, char out[65]) {
 
 static bool is_trusted_pkg_url(const char *url) {
     if (!tr_update_is_safe_url(url)) return false;
+    static const char kForkPrefix[] = "https://github.com/turingevo/tailremote/releases/download/";
     return strncmp(url, "https://github.com/LewisOrton/tailremote/releases/download/", 59) == 0 ||
-           strncmp(url, "https://dl.tailremote.com/releases/", 35) == 0;
+           strncmp(url, "https://dl.tailremote.com/releases/", 35) == 0 ||
+           strncmp(url, kForkPrefix, sizeof(kForkPrefix) - 1) == 0;
 }
 
 static bool is_deb_platform(const char *platform_key) {
@@ -383,8 +425,13 @@ bool tr_update_parse_manifest_for_platform(const char *json, size_t json_len,
     if (rel_url && tr_update_is_safe_url(rel_url)) {
         snprintf(out->release_url, sizeof(out->release_url), "%s", rel_url);
     } else {
+#ifdef TAILREMOTE_FORK
+        snprintf(out->release_url, sizeof(out->release_url),
+                 "https://github.com/turingevo/tailremote/releases/tag/v%s", norm_ver);
+#else
         snprintf(out->release_url, sizeof(out->release_url),
                  "https://github.com/LewisOrton/tailremote/releases/tag/v%s", norm_ver);
+#endif
     }
 
     if (tr_jv_is_obj(linux_plat)) {
@@ -416,6 +463,88 @@ bool tr_update_parse_manifest(const char *json, size_t json_len,
                                                  tr_update_platform_key(), out);
 }
 
+
+static bool ends_with(const char *s, size_t n, const char *suffix) {
+    size_t sl = strlen(suffix);
+    return n >= sl && strcmp(s + n - sl, suffix) == 0;
+}
+
+static bool fork_asset_matches_platform(const char *name, const char *platform_key) {
+    if (!name || !platform_key || strncmp(name, "tailremote", 10) != 0) return false;
+    size_t n = strlen(name);
+    if (strcmp(platform_key, "linux-deb-amd64") == 0) {
+        return ends_with(name, n, "amd64.deb");
+    }
+    if (strcmp(platform_key, "linux-deb-arm64") == 0) {
+        return ends_with(name, n, "arm64.deb");
+    }
+    if (strcmp(platform_key, "linux-arch-x86_64") == 0) {
+        return ends_with(name, n, ".pkg.tar.zst") && strstr(name, "x86_64") != NULL;
+    }
+    return false;
+}
+
+bool tr_update_parse_github_release_for_platform(const char *json, size_t json_len,
+                                                 const char *current_version,
+                                                 const char *platform_key,
+                                                 tr_update_info_t *out) {
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    if (current_version && current_version[0]) {
+        snprintf(out->current, sizeof(out->current), "%s", current_version);
+    }
+    if (!json || json_len == 0) return false;
+
+    tr_jv_t *root = tr_json_parse(json, json_len);
+    if (!root || !tr_jv_is_obj(root)) {
+        tr_json_free(root);
+        return false;
+    }
+
+    const char *tag = tr_jv_str(tr_jv_get(root, "tag_name"), NULL);
+    tr_semver_t parsed_ver;
+    char norm_ver[64];
+    if (!tag || !tag[0] || !parse_semver_strict(tag, &parsed_ver, norm_ver, sizeof(norm_ver))) {
+        tr_json_free(root);
+        return false;
+    }
+    snprintf(out->latest, sizeof(out->latest), "%s", norm_ver);
+    out->available = current_version && tr_update_semver_is_newer(norm_ver, current_version);
+
+    const char *body = tr_jv_str(tr_jv_get(root, "body"), NULL);
+    if (body) snprintf(out->notes, sizeof(out->notes), "%s", body);
+
+    const char *html = tr_jv_str(tr_jv_get(root, "html_url"), NULL);
+    if (html && tr_update_is_safe_url(html)) {
+        snprintf(out->release_url, sizeof(out->release_url), "%s", html);
+    } else {
+        snprintf(out->release_url, sizeof(out->release_url),
+                 "https://github.com/turingevo/tailremote/releases/tag/v%s", norm_ver);
+    }
+
+    const tr_jv_t *assets = tr_jv_get(root, "assets");
+    if (tr_jv_is_arr(assets)) {
+        size_t count = tr_jv_len(assets);
+        for (size_t i = 0; i < count; ++i) {
+            const tr_jv_t *asset = tr_jv_at(assets, i);
+            if (!tr_jv_is_obj(asset)) continue;
+            const char *name = tr_jv_str(tr_jv_get(asset, "name"), NULL);
+            if (!fork_asset_matches_platform(name, platform_key)) continue;
+            const char *url = tr_jv_str(tr_jv_get(asset, "browser_download_url"), NULL);
+            if (!url || !is_trusted_pkg_url(url)) continue;
+            snprintf(out->pkg_url, sizeof(out->pkg_url), "%s", url);
+            const char *digest = tr_jv_str(tr_jv_get(asset, "digest"), NULL);
+            if (digest && strncmp(digest, "sha256:", 7) == 0) {
+                (void)normalize_sha256_hex(digest + 7, out->sha256);
+            }
+            break;
+        }
+    }
+
+    tr_json_free(root);
+    return true;
+}
+
 bool tr_update_format_command_for_platform(const char *latest_version, const char *pkg_url,
                                            const char *sha256, const char *platform_key,
                                            char *out, size_t cap) {
@@ -440,9 +569,15 @@ bool tr_update_format_command_for_platform(const char *latest_version, const cha
         snprintf(url_buf, sizeof(url_buf), "%s", pkg_url);
     } else if (is_deb) {
         const char *deb_arch = strcmp(plat, "linux-deb-arm64") == 0 ? "arm64" : "amd64";
+#ifdef TAILREMOTE_FORK
+        snprintf(url_buf, sizeof(url_buf),
+                 "https://github.com/turingevo/tailremote/releases/download/v%s/tailremote_%s_%s.deb",
+                 norm_ver, norm_ver, deb_arch);
+#else
         snprintf(url_buf, sizeof(url_buf),
                  "https://github.com/LewisOrton/tailremote/releases/download/v%s/tailremote_%s_%s.deb",
                  norm_ver, norm_ver, deb_arch);
+#endif
     } else {
         snprintf(url_buf, sizeof(url_buf),
                  "https://github.com/LewisOrton/tailremote/releases/download/v%s/tailremote-%s-1-x86_64.pkg.tar.zst",
@@ -578,7 +713,11 @@ bool tr_update_fetch(const char *current_version, const atomic_bool *stop_flag,
 
     const char *url = getenv("TAILREMOTE_UPDATE_URL");
     if (!url || !url[0]) {
+#ifdef TAILREMOTE_FORK
+        url = TR_UPDATE_FORK_URL;
+#else
         url = TR_UPDATE_DEFAULT_URL;
+#endif
     }
     if (!tr_update_is_safe_url(url)) return false;
 
@@ -610,7 +749,13 @@ bool tr_update_fetch(const char *current_version, const atomic_bool *stop_flag,
         return false;
     }
 
+#ifdef TAILREMOTE_FORK
+    bool ok = tr_update_parse_github_release_for_platform(
+        body, body_len, current_version, tr_update_platform_key(), out);
+    if (!ok) ok = tr_update_parse_manifest(body, body_len, current_version, out);
+#else
     bool ok = tr_update_parse_manifest(body, body_len, current_version, out);
+#endif
     free(body);
     return ok;
 }

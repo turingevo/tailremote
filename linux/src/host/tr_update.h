@@ -10,6 +10,7 @@ extern "C" {
 #endif
 
 #define TR_UPDATE_DEFAULT_URL "https://updates.tailremote.com/latest.json"
+#define TR_UPDATE_FORK_URL "https://api.github.com/repos/turingevo/tailremote/releases/latest"
 
 typedef struct {
     bool available;
@@ -46,6 +47,12 @@ bool tr_update_parse_manifest_for_platform(const char *json, size_t json_len,
                                            const char *current_version,
                                            const char *platform_key,
                                            tr_update_info_t *out);
+
+/* Parse a GitHub /releases/latest response (fork update source). */
+bool tr_update_parse_github_release_for_platform(const char *json, size_t json_len,
+                                                 const char *current_version,
+                                                 const char *platform_key,
+                                                 tr_update_info_t *out);
 
 /* Format the package upgrade command for an available update. */
 bool tr_update_format_command(const char *latest_version, const char *pkg_url,

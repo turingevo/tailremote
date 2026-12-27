@@ -684,9 +684,14 @@ void tr_panel_handle_click(tr_wl_panel_t *p, tr_hit_t hit) {
         }
         break;
     case TR_HIT_FOOTER_VERSION: {
-        char msg[96];
+        char msg[112];
+#ifdef TAILREMOTE_FORK
+        snprintf(msg, sizeof(msg), "TailRemote v%s — fork build",
+                 p->state.version[0] ? p->state.version : TAILREMOTE_VERSION);
+#else
         snprintf(msg, sizeof(msg), "TailRemote v%s — Up to date",
                  p->state.version[0] ? p->state.version : TAILREMOTE_VERSION);
+#endif
         tr_panel_show_toast(p, msg, 1800);
         break;
     }
