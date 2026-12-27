@@ -396,6 +396,7 @@ static void *x11_worker_main(void *arg) {
         f.stride = s->stride;
         f.drm_format = TR_DRM_FORMAT_XRGB8888;
         f.dmabuf_fd = -1;
+        f.source_cap = cap;
         f.shm_data = s->data;
         f.shm_size = s->bytes;
         f.pts_us = pts;
