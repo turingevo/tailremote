@@ -8,6 +8,8 @@
 namespace tv::updater {
 
 inline constexpr const wchar_t* kManifestUrl = L"https://updates.tailremote.com/latest.json";
+inline constexpr const wchar_t* kForkReleaseUrl =
+    L"https://api.github.com/repos/turingevo/tailremote/releases/latest";
 
 struct UpdateInfo {
     std::string version;
@@ -91,6 +93,7 @@ private:
 std::string currentVersion();
 
 // Compares two semver strings; returns true if remote > current.
+// Supports the fork's +wmx.N build metadata (e.g. 2.5.0+wmx.5 > 2.5.0+wmx.4).
 bool isNewerVersion(const std::string& remote, const std::string& current);
 
 // Returns true if this executable appears to be an installed build (vs portable zip).
@@ -123,7 +126,8 @@ bool isExecutablePayloadPath(const std::wstring& filePath);
 // Verifies WinVerifyTrust signature and publisher pinning for an update binary.
 bool verifyTrustedUpdateBinary(const std::wstring& filePath, const SignerIdentity& installedSelf);
 
-// Checks https://updates.tailremote.com/latest.json for an update.
+// Checks the fork's GitHub Release (turingevo/tailremote) for an update.
+// Falls back to the legacy JSON manifest shape when the response is not a GitHub release.
 CheckResult checkForUpdates(const std::string& resolvedLang, bool manual,
                             const std::string& skippedVersion,
                             const std::wstring& manifestUrlOverride = L"");

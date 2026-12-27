@@ -8,10 +8,12 @@
 #include <cctype>
 #include <condition_variable>
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -56,6 +58,7 @@ namespace {
 struct SemVer {
     int major = 0, minor = 0, patch = 0;
     std::string prerelease;
+    std::string build;
     bool valid = false;
 };
 
@@ -63,7 +66,10 @@ SemVer parseSemVer(std::string s) {
     SemVer v;
     if (!s.empty() && (s.front() == 'v' || s.front() == 'V')) s.erase(s.begin());
     auto plus = s.find('+');
-    if (plus != std::string::npos) s.erase(plus);
+    if (plus != std::string::npos) {
+        v.build = s.substr(plus + 1);
+        s.erase(plus);
+    }
     auto dash = s.find('-');
     if (dash != std::string::npos) {
         v.prerelease = s.substr(dash + 1);
@@ -77,6 +83,41 @@ SemVer parseSemVer(std::string s) {
     v.patch = (count >= 3) ? c : 0;
     v.valid = true;
     return v;
+}
+
+int forkBuildNumber(const std::string& build) {
+    if (build.empty()) return -1;
+    auto lowerAt = [&](size_t i) -> char {
+        char c = build[i];
+        return (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
+    };
+    size_t pos = 0;
+    if (build.size() >= 4 && lowerAt(0) == 'w' && lowerAt(1) == 'm' && lowerAt(2) == 'x' &&
+        build[3] == '.') {
+        pos = 4;
+    } else if (build.size() >= 3 && lowerAt(0) == 'w' && lowerAt(1) == 'm' && lowerAt(2) == 'x') {
+        pos = 3;
+    } else {
+        return -1;
+    }
+    if (pos >= build.size()) return -1;
+    int value = 0;
+    for (; pos < build.size(); ++pos) {
+        const char c = build[pos];
+        if (c < '0' || c > '9') return -1;
+        if (value > 999999) return -1;
+        value = value * 10 + (c - '0');
+    }
+    return value;
+}
+
+int compareForkBuild(const std::string& remoteBuild, const std::string& localBuild) {
+    const int r = forkBuildNumber(remoteBuild);
+    const int l = forkBuildNumber(localBuild);
+    if (r >= 0 && l >= 0) return r > l ? 1 : (r < l ? -1 : 0);
+    if (r >= 0 && l < 0) return 1;
+    if (r < 0 && l >= 0) return -1;
+    return 0;
 }
 
 bool httpGetToString(const std::wstring& url, std::string& body, std::string& error,
@@ -111,6 +152,24 @@ std::string currentVersion() {
         if (size > 0) {
             std::vector<uint8_t> buf(size);
             if (GetFileVersionInfoW(self.c_str(), 0, size, buf.data())) {
+                wchar_t* versionText = nullptr;
+                UINT versionLen = 0;
+                if (VerQueryValueW(buf.data(), L"\\StringFileInfo\\040904b0\\FileVersion",
+                                   reinterpret_cast<void**>(&versionText), &versionLen) &&
+                    versionText && versionLen > 0) {
+                    std::wstring text(versionText, versionLen);
+                    while (!text.empty() && text.back() == L'\0') text.pop_back();
+                    if (!text.empty()) {
+                        int needed = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), int(text.size()),
+                                                         nullptr, 0, nullptr, nullptr);
+                        if (needed > 0) {
+                            std::string version(static_cast<size_t>(needed), '\0');
+                            WideCharToMultiByte(CP_UTF8, 0, text.c_str(), int(text.size()),
+                                                version.data(), needed, nullptr, nullptr);
+                            return version;
+                        }
+                    }
+                }
                 VS_FIXEDFILEINFO* fi = nullptr;
                 UINT len = 0;
                 if (VerQueryValueW(buf.data(), L"\\", reinterpret_cast<void**>(&fi), &len) && fi) {
@@ -132,8 +191,11 @@ bool isNewerVersion(const std::string& remote, const std::string& current) {
     if (r.major != c.major) return r.major > c.major;
     if (r.minor != c.minor) return r.minor > c.minor;
     if (r.patch != c.patch) return r.patch > c.patch;
-    // Stable release > prerelease for same numeric version
-    if (r.prerelease.empty() != c.prerelease.empty()) return r.prerelease.empty();
+    const bool rPre = !r.prerelease.empty();
+    const bool cPre = !c.prerelease.empty();
+    if (!rPre && !cPre) return compareForkBuild(r.build, c.build) > 0;
+    if (!rPre && cPre) return true;
+    if (rPre && !cPre) return false;
     return r.prerelease > c.prerelease;
 }
 
@@ -150,6 +212,87 @@ bool isInstalledBuild() {
     return false;
 }
 
+namespace {
+
+bool startsWithAscii(std::string_view s, std::string_view prefix) {
+    return s.size() >= prefix.size() && std::equal(prefix.begin(), prefix.end(), s.begin());
+}
+
+bool endsWithCI(std::string_view s, std::string_view suffix) {
+    if (s.size() < suffix.size()) return false;
+    const size_t offset = s.size() - suffix.size();
+    for (size_t i = 0; i < suffix.size(); ++i) {
+        const unsigned char a = static_cast<unsigned char>(s[offset + i]);
+        const unsigned char b = static_cast<unsigned char>(suffix[i]);
+        if (std::tolower(a) != std::tolower(b)) return false;
+    }
+    return true;
+}
+
+bool containsCI(std::string_view s, std::string_view needle) {
+    if (needle.empty()) return true;
+    if (s.size() < needle.size()) return false;
+    for (size_t i = 0; i + needle.size() <= s.size(); ++i) {
+        bool match = true;
+        for (size_t j = 0; j < needle.size(); ++j) {
+            const unsigned char a = static_cast<unsigned char>(s[i + j]);
+            const unsigned char b = static_cast<unsigned char>(needle[j]);
+            if (std::tolower(a) != std::tolower(b)) {
+                match = false;
+                break;
+            }
+        }
+        if (match) return true;
+    }
+    return false;
+}
+
+struct ForkReleaseAsset {
+    std::string url;
+    std::string sha256;
+    bool isSetup = false;
+    bool valid = false;
+};
+
+bool isTrustedForkDownloadUrl(std::string_view url) {
+    return startsWithAscii(url, "https://github.com/turingevo/tailremote/releases/download/");
+}
+
+ForkReleaseAsset selectForkWindowsAsset(JsonVal release) {
+    ForkReleaseAsset setupAsset, zipAsset;
+    auto assets = release["assets"];
+    if (assets.isArray()) {
+        assets.forEachArray([&](JsonVal asset) {
+            if (!asset.isObject()) return;
+            const std::string name = asset.str("name");
+            const std::string url = asset.str("browser_download_url");
+            if (name.empty() || !isTrustedForkDownloadUrl(url)) return;
+            if (!containsCI(name, "windows-x64")) return;
+            const bool isSetup = endsWithCI(name, "setup.exe");
+            const bool isZip = endsWithCI(name, ".zip");
+            if (!isSetup && !isZip) return;
+            const std::string digest = asset.str("digest");
+            if (!startsWithAscii(digest, "sha256:")) return;
+            const std::string sha = detail::toLowerAscii(digest.substr(7));
+            if (!detail::isValidSha256Hex(sha)) return;
+            ForkReleaseAsset candidate{url, sha, isSetup, true};
+            if (isSetup && !setupAsset.valid) setupAsset = candidate;
+            if (isZip && !zipAsset.valid) zipAsset = candidate;
+        });
+    }
+    if (isInstalledBuild()) return setupAsset.valid ? setupAsset : zipAsset;
+    return zipAsset.valid ? zipAsset : setupAsset;
+}
+
+std::wstring resolveUpdateSourceUrl() {
+    wchar_t buf[2048]{};
+    const DWORD n = GetEnvironmentVariableW(L"TAILREMOTE_UPDATE_URL", buf, ARRAYSIZE(buf));
+    if (n > 0 && n < ARRAYSIZE(buf)) return std::wstring(buf, n);
+    return kForkReleaseUrl;
+}
+
+} // namespace
+
 CheckResult checkForUpdates(const std::string& resolvedLang, bool manual,
                             const std::string& skippedVersion,
                             const std::wstring& manifestUrlOverride) {
@@ -157,7 +300,7 @@ CheckResult checkForUpdates(const std::string& resolvedLang, bool manual,
     res.currentVersion = currentVersion();
 
     std::string body, err;
-    const std::wstring url = manifestUrlOverride.empty() ? std::wstring(kManifestUrl) : manifestUrlOverride;
+    const std::wstring url = manifestUrlOverride.empty() ? resolveUpdateSourceUrl() : manifestUrlOverride;
     if (!httpGetToString(url, body, err)) {
         res.error = err;
         return res;
@@ -170,17 +313,41 @@ CheckResult checkForUpdates(const std::string& resolvedLang, bool manual,
         return res;
     }
 
+    auto trimWS = [](std::string s) {
+        const auto first = s.find_first_not_of(" \t\r\n");
+        if (first == std::string::npos) return std::string{};
+        return s.substr(first, s.find_last_not_of(" \t\r\n") - first + 1);
+    };
+
+    if (j["tag_name"].isString()) {
+        std::string remoteVer = trimWS(j.str("tag_name"));
+        if (!remoteVer.empty() && (remoteVer.front() == 'v' || remoteVer.front() == 'V')) {
+            remoteVer.erase(remoteVer.begin());
+        }
+        if (remoteVer.empty() || !parseSemVer(remoteVer).valid) {
+            res.error = "Invalid update release";
+            return res;
+        }
+        res.ok = true;
+        if (!isNewerVersion(remoteVer, res.currentVersion)) return res;
+        if (!manual && !skippedVersion.empty() && remoteVer == skippedVersion) return res;
+        const ForkReleaseAsset asset = selectForkWindowsAsset(j);
+        if (!asset.valid) return res;
+        res.updateAvailable = true;
+        res.info.version = std::move(remoteVer);
+        res.info.notes = j.str("body");
+        res.info.urls = {asset.url};
+        res.info.sha256 = asset.sha256;
+        res.info.isSetup = asset.isSetup;
+        return res;
+    }
+
     auto platforms = j["platforms"];
     if (!platforms.isObject()) {
         res.error = "Manifest missing platforms section";
         return res;
     }
 
-    auto trimWS = [](std::string s) {
-        const auto first = s.find_first_not_of(" \t\r\n");
-        if (first == std::string::npos) return std::string{};
-        return s.substr(first, s.find_last_not_of(" \t\r\n") - first + 1);
-    };
     const std::string topVer = trimWS(j.str("version"));
 
     const std::string baseKey = archKeyBase();

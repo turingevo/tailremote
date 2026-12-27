@@ -55,7 +55,7 @@ $expectedVer=($Version -replace '^[vV]','')
 if ($expectedVer -match '^(\d+\.\d+\.\d+)') {
     $numericVer=$Matches[1]
     $actualVer=(Get-Item -LiteralPath $exePath).VersionInfo.FileVersion
-    if (-not $actualVer -or ($actualVer -ne $numericVer -and -not $actualVer.StartsWith("$numericVer."))) {
+    if (-not $actualVer -or ($actualVer -ne $expectedVer -and $actualVer -ne $numericVer -and -not $actualVer.StartsWith("$numericVer."))) {
         throw "TailRemote.exe FileVersion mismatch: expected $numericVer, got '$actualVer'"
     }
 }
